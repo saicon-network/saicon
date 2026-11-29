@@ -340,6 +340,43 @@ sed -i 's#^snapshot-interval = .*#snapshot-interval = 1000#' "${APP_TOML}"
 sed -i 's#^snapshot-keep-recent = .*#snapshot-keep-recent = 2#' "${APP_TOML}"
 echo "[entrypoint] retention profile: ${NODE_PROFILE}"
 
+# ── State-sync restore: IAVL fast-node index ──────────────────────────────
+# On cosmos/iavl v1.2.2 (what this binary links), a node restored from a state-sync
+# snapshot can come up with the fast-node index empty for the staking store, so the
+# first block after the snapshot fails with `BeginBlocker failed error="validator
+# does not exist"` and the node halts. The state and its app hash are correct; only
+# the index is missing. Upstream fixed it in cosmos/iavl v1.2.8. Until the binary
+# links that release, a node that state-syncs reads the tree directly instead:
+# iavl-disable-fastnode = true.
+#
+# Applied on every start, so an operator turns state sync on in config.toml and
+# needs nothing in app.toml. It is only ever set to true, never back to false: the
+# restored home keeps the problem for as long as it runs on iavl v1.2.2, including
+# after the operator switches state sync off. Whole-value substitution, idempotent.
+# app.toml written by `saicond init` carries the key (default false); if a home
+# lacks it, the key is added before the first table (or at the end of a file with no
+# table) so it stays a top-level key. Both files are matched loosely: a hand-edited
+# `enable=true`, `[statesync] # note` or `iavl-disable-fastnode=false` must not slip
+# through, and a second copy of the key would make app.toml invalid TOML.
+# awk, not sed|grep -q: under pipefail grep -q can close the pipe early and fail the test.
+if awk '
+    /^[[:space:]]*\[/ { s = $0; sub(/#.*/, "", s); gsub(/[[:space:]]/, "", s); in_ss = (s == "[statesync]") }
+    in_ss && /^[[:space:]]*enable[[:space:]]*=[[:space:]]*true([[:space:]#]|$)/ { found = 1 }
+    END { exit !found }' "${CONFIG_TOML}"; then
+  if grep -q '^[[:space:]]*iavl-disable-fastnode[[:space:]]*=' "${APP_TOML}"; then
+    sed -i 's#^[[:space:]]*iavl-disable-fastnode[[:space:]]*=.*#iavl-disable-fastnode = true#' "${APP_TOML}"
+  else
+    awk '!done && /^[[:space:]]*\[/ { print "iavl-disable-fastnode = true"; print ""; done = 1 } { print }
+         END { if (!done) print "iavl-disable-fastnode = true" }' \
+      "${APP_TOML}" > "${APP_TOML}.tmp" && mv "${APP_TOML}.tmp" "${APP_TOML}"
+  fi
+  if grep -q '^iavl-disable-fastnode = true$' "${APP_TOML}"; then
+    echo "[entrypoint] state sync is on: iavl-disable-fastnode = true in app.toml"
+  else
+    echo "[entrypoint] WARNING: state sync is on but iavl-disable-fastnode could not be set in ${APP_TOML}" >&2
+  fi
+fi
+
 # ── Cosmovisor ────────────────────────────────────────────────────────────
 # The node runs under Cosmovisor, which takes a governance upgrade by itself: at the
 # upgrade height saicond halts and writes data/upgrade-info.json; Cosmovisor backs up

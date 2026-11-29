@@ -1,25 +1,30 @@
 # Joining a SAiCoN network
 
-> Operator guide for adding a node — and then a validator — to a running SAiCoN network such as
-> the `saicon-devnet-1` DevNet. Every step from §1 to §4 (the join itself) was run end to end on
-> the current build by [`./scripts/rehearse-join.sh`](../scripts/rehearse-join.sh), which plays three
-> separate operators on one machine; run it yourself before you touch a real network (§9). The
-> state-sync start of §2 was run against the DevNet itself. The
-> VRF steps of §5 (v0.10.0) are not part of that script: they were run by the upgrade rehearsal
-> (`./scripts/rehearse-upgrade-v0.10.0.sh`) and the single-node demo (`./scripts/demo-randomness.sh`).
+> Operator reference for adding a node — and then a validator — to a running SAiCoN network such
+> as the `saicon-devnet-1` DevNet. The step-by-step commands are in [RUN_A_NODE.md](RUN_A_NODE.md);
+> this document gives the reasoning behind them, the validator's rules, the sentry layout and the
+> troubleshooting table. SAiCoN is a standard Cosmos SDK v0.53.8 chain on CometBFT v0.38.25: their
+> documentation, Cosmovisor, and the usual wallets and libraries apply unchanged.
+>
+> [`./scripts/rehearse-join.sh`](../scripts/rehearse-join.sh) rehearses the join of §1 to §4 on one
+> machine, playing three separate operators: an empty node takes a genesis and a peer, syncs, gets
+> tokens, registers a validator and turns `ACTIVE` once attested. Its nodes join a young local chain
+> from genesis and catch up by replaying its blocks, so the state sync of §2 and the image's fast-node
+> setting (RUN_A_NODE.md step 4) are not part of it. Run it yourself before you touch a real
+> network (§9). The VRF steps of §5 are rehearsed by `./scripts/rehearse-upgrade-v0.10.0.sh` (after an
+> in-place upgrade) and `./scripts/demo-randomness.sh` (a single node).
 >
 > Binary `saicond` · denom `nscn` (1 SCN = 100,000,000 nscn) · ports: P2P `26656`, RPC `26657`,
 > REST `1317`, gRPC `9090`.
 
-> **Which build a network runs decides which rules apply.** Read it first:
+> **Which release a network runs decides which rules apply.** Read it first:
 > `curl -s https://api.saicon.world/cosmos/base/tendermint/v1beta1/node_info | jq -r .application_version.version`.
-> The DevNet runs **v0.10.1** under Cosmovisor (the v0.10.0 rules of S8, taken by an in-place
-> upgrade from v0.9.1, with v0.10.1's packaging): the 2,000 SCN entry floor, the
-> stake caps, the 60-day lock-up (longer on request), at most three validators per delegator and a
-> 100 SCN minimum delegation all apply, and a validator activates only once its entity is attested
-> (§0, §5). Join with the image built from the same commit the network runs (§2).
-> On the DevNet `saicond version` and the node's `application_version.version` print a build id
-> such as `dev-5460e7d3`, the build of the v0.10.1 code it runs; §2 names the image to pull.
+> The DevNet runs **v0.11.0** under Cosmovisor, taken by a governance upgrade at height 630,000 on
+> 28 November 2026 (v0.10.0 came the same way, at height 262,701). Every rule of §5 applies: the
+> 2,000 SCN entry floor, the stake caps, the 60-day lock-up (longer on request), at most three
+> validators per delegator, a 100 SCN minimum delegation, and activation only once the validator's
+> entity is attested (§0). Join with the node image for that release,
+> `ghcr.io/saicon-network/saicon:v0.11.1` (the state machine of v0.11.0; [RUN_A_NODE.md step 1](RUN_A_NODE.md#1-pull-the-image-of-the-release-the-network-runs)).
 
 ---
 
@@ -31,14 +36,13 @@ Joining is a hand-off between two people:
 |---|---|
 | starts an empty node, gives it the network's genesis and a peer, waits for it to sync | — |
 | creates a key and sends its **address** | sends the operator at least **2,000 SCN** plus a little to spare |
-| registers the validator (`create-validator`) and checks its status | *(from v0.10.0)* an **attestor** attests the validator's entity, which turns it from `STATUS_BONDING` to `STATUS_ACTIVE` |
+| registers the validator (`create-validator`) and checks its status | an **attestor** attests the validator's entity, which turns it from `STATUS_BONDING` to `STATUS_ACTIVE` |
 
 Joining and bonding need no one's permission: there is no allow-list for running a node or for
-registering a validator. A validator that brings at least 2,000 SCN of its own, within the network's
-caps (§5), becomes active when it bonds on a v0.9.x network. **From v0.10.0 (S8)** the one approval
-left is the attestation: a validator becomes active when it bonds *and* an attestor has attested the
-entity it belongs to (§5). Until then it is bonded and signs blocks, but reads `STATUS_BONDING` and
-earns nothing. Ask the network's attestor to attest your validator's address; it can do so before
+registering a validator. The one approval is the attestation (since v0.10.0): a validator that brings
+at least 2,000 SCN of its own, within the network's caps (§5), becomes active when it bonds *and* an
+attestor has attested the entity it belongs to. Until then it is bonded and signs blocks, but reads
+`STATUS_BONDING` and earns nothing. Ask the network's attestor to attest your validator's address; it can do so before
 you create the validator.
 
 ## 1. What you need from the network
@@ -63,90 +67,115 @@ sha256sum -c genesis.json.sha256                            # macOS: shasum -a 2
 holds byte for byte the file the network started from. A file of any other checksum is a
 different chain.
 
-The peer address is `<node-id>@p2p.saicon.world:26656`. The node id and the genesis change only
-when the DevNet restarts from a fresh genesis; the published files move with it, so read them
-rather than copying values from old notes.
+The peer address is `<node-id>@p2p.saicon.world:26656`, and `chain.json` lists it ready to use under
+`peers.persistent_peers` (today `d6dd52e389f126b9323cd353fd65afed2d871aaf@p2p.saicon.world:26656`).
+That peer is also the DevNet's one validator; moving it behind two sentries is planned for S11, and
+the peer in `chain.json` changes with it. The genesis changes only when the DevNet restarts from a
+fresh genesis. Read the published files rather than copying values from old notes.
 
 **The genesis must be the network's.** `saicond init` writes a genesis of its own; a node started
 with it is a different chain and stops at once with *"validator set is empty after InitGenesis"*.
 
 ## 2. Start a node and let it sync
 
-**Join from a snapshot, not from block 1.** The DevNet upgraded in place from v0.9.1 to v0.10.0
-at height 262,701, and the current build cannot replay the blocks before it. A new node therefore
-starts from a recent state-sync snapshot, which every DevNet node offers each 1,000 blocks, and
-follows the chain from there. CometBFT checks the snapshot against a block hash you take from
-the network (the *trust height* and *trust hash* below), so a peer cannot hand you a forged state.
-For the same reason `saicond genesis validate-genesis` reports the published genesis as missing
-the sections added in v0.10.0: the checksum is the check that matters, and the node starts from it.
+**Join from a snapshot, not from block 1.** A node that starts from genesis would have to replay
+every block with the release that produced it (v0.9.x up to height 262,700, v0.10.x up to 629,999,
+v0.11.0 from 630,000), and no DevNet peer can hand it those blocks: the DevNet's node keeps only the
+last 302,400 blocks, the evidence window of the validator profile. A new node therefore restores a
+recent state-sync snapshot, which every DevNet node offers each 1,000 blocks, and follows the chain
+from there. CometBFT checks the snapshot against a block hash you take from the network (the *trust
+height* and *trust hash* below), so a peer cannot hand you a forged state.
+
+**The node must run the release the network runs now.** It restores the state and then executes
+the next block with its own binary, so an older binary cannot follow the chain; v0.11.0 today.
+For the same reason `saicond genesis validate-genesis` refuses the published genesis, which predates
+parameters added since: on v0.11.0 it stops at an error about a missing section or parameter, and
+which one it names first varies from run to run. The checksum is the check that matters, and the
+node starts from it.
+
+### With Docker (the published image)
+
+The commands are [RUN_A_NODE.md steps 1 to 6](RUN_A_NODE.md#join-the-devnet), and they are not
+repeated here so the two cannot drift. What they rely on:
+
+- **The image** is `ghcr.io/saicon-network/saicon:<release>`, built for `linux/amd64`. It runs as
+  user `saicon` with its home at `/home/saicon/.saicon`, and has `jq` and `wget` but **not `curl`**,
+  so every step that reads the network runs inside it.
+- **Step 3** writes the genesis (checked against its SHA-256), `persistent_peers` from `chain.json`,
+  and the `[statesync]` section into the volume: `enable = true`, the public RPC twice as
+  `rpc_servers` (the light client wants two; the same one twice is accepted), a trust height 2,000
+  blocks back with that block's hash, and a `trust_period` of 168 h, well inside the 21-day
+  unbonding period.
+- **Step 4** starts the image's entrypoint, `/usr/local/bin/entrypoint-singlenode.sh`. On a volume
+  that already holds a genesis it skips initialisation, applies the `NODE_PROFILE` retention profile
+  and the snapshot settings on every start, and runs `saicond` under Cosmovisor v1.7.3 with
+  `--minimum-gas-prices 0nscn`. It passes no flags of yours to `saicond`: everything else goes into
+  `config.toml` or `app.toml` in the volume, which is why step 3 writes the peer there.
+- **The fast-node setting.** With `[statesync]` enabled in `config.toml`, the v0.11.1 entrypoint sets
+  `iavl-disable-fastnode = true` in `app.toml` on every start and logs it, and never sets it back to
+  false. A node restored from a DevNet snapshot has come up with IAVL's fast-node index missing the
+  staking module's entries and halted on its first block (§8); reading the state tree directly
+  avoids it. The v0.11.0 image and the binary path do not do this: set it by hand there.
+- **Cosmovisor's layout** is seeded once, from the image's binary. A state-synced home holds no
+  `data/upgrade-info.json`, so the image's `saicond` becomes `cosmovisor/genesis`; at the next
+  upgrade's height Cosmovisor backs up `data/`, downloads the release binary the plan names (its
+  SHA-256 is required) and switches `cosmovisor/current` to it. From then on the image's own
+  `saicond` is older than the one that runs: use `/home/saicon/.saicon/cosmovisor/current/bin/saicond`
+  in `docker exec`. `COSMOVISOR=0` starts `saicond` directly.
+- **Without the entrypoint** (`docker run … $IMG start --home … --minimum-gas-prices 0nscn`, the
+  image's default entrypoint is `saicond` itself) the node runs no Cosmovisor and takes each upgrade
+  by hand: at the upgrade height it stops with `UPGRADE "<name>" NEEDED`, and you start it again on
+  the new release's image. The binary start below works the same way.
+
+### From the binary
+
+On Linux, amd64 or arm64. On macOS the `sed -i` commands need `sed -i ''` and `sha256sum -c` is
+`shasum -a 256 -c`.
 
 ```bash
+V=v0.11.0; ARCH=amd64                                   # or arm64
+REL=https://github.com/saicon-network/saicon/releases/download/$V
+curl -sLO $REL/saicond_${V}_linux_$ARCH && curl -sLO $REL/SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS                # saicond_v0.11.0_linux_amd64: OK
+chmod 755 saicond_${V}_linux_$ARCH && sudo mv saicond_${V}_linux_$ARCH /usr/local/bin/saicond
+saicond version                                         # v0.11.0
+
 RPC=https://rpc.saicon.world
+NET=https://raw.githubusercontent.com/saicon-network/saicon/main/chain/networks/saicon-devnet-1
 LATEST=$(curl -s $RPC/block | jq -r .result.block.header.height)
 TRUST_HEIGHT=$((LATEST - 2000))
 TRUST_HASH=$(curl -s "$RPC/block?height=$TRUST_HEIGHT" | jq -r .result.block_id.hash)
 # a command that turns state sync on in config.toml; run inside the node's config directory
 STATESYNC="sed -i -e '/^\[statesync\]/,/^\[/{s#^enable = .*#enable = true#;s#^rpc_servers = .*#rpc_servers = \"$RPC:443,$RPC:443\"#;s#^trust_height = .*#trust_height = $TRUST_HEIGHT#;s#^trust_hash = .*#trust_hash = \"$TRUST_HASH\"#;s#^trust_period = .*#trust_period = \"168h0m0s\"#}' config.toml"
-```
+PEERS=$(curl -s $NET/chain.json | jq -r '[.peers.persistent_peers[] | .id + "@" + .address] | join(",")')
 
-### With Docker (the published image)
-
-The image runs as user `saicon` with its home at `/home/saicon/.saicon`, and has `jq` and `wget`
-but **not `curl`** — query the node with `saicond` itself.
-
-```bash
-# a release image from ghcr.io — pick the release the network runs (see the note at the top)
-TAG=v0.11.0
-IMG=ghcr.io/saicon-network/saicon:$TAG
-H=/home/saicon/.saicon
-CHAIN_ID=saicon-devnet-1
-PEER=<node-id>@p2p.saicon.world:26656
-NET=https://raw.githubusercontent.com/saicon-network/saicon/main/chain/networks/saicon-devnet-1
-
-# 1. an empty home in a named volume
-docker run --rm -v saicon-mynode:$H $IMG init my-node --chain-id $CHAIN_ID --default-denom nscn --home $H
-
-# 2. the network's genesis, checked against the published checksum, and state sync on
-docker run --rm -v saicon-mynode:$H --entrypoint sh $IMG -c \
-  "cd $H/config && wget -qO genesis.json $NET/genesis.json \
-   && wget -qO- $NET/genesis.json.sha256 | sha256sum -c && $STATESYNC"
-
-# 3. start — the gas-price flag is required (§8); add a profile's flags (below) here
-docker run -d --name saicon-mynode -v saicon-mynode:$H -p 26656:26656 $IMG \
-  start --home $H --minimum-gas-prices 0nscn --p2p.persistent_peers "$PEER"
-
-# 4. once the log shows "Snapshot restored" and then "executed block", restart once (see below)
-docker logs -f saicon-mynode 2>&1 | grep -m1 "executed block"
-docker restart saicon-mynode
-```
-
-### From the binary
-
-On Linux. On macOS the `sed -i` of `$STATESYNC` needs `sed -i ''` and `sha256sum -c` is
-`shasum -a 256 -c`.
-
-```bash
 saicond init my-node --chain-id saicon-devnet-1 --default-denom nscn --home ~/.saicon
-NET=https://raw.githubusercontent.com/saicon-network/saicon/main/chain/networks/saicon-devnet-1
 (cd ~/.saicon/config && curl -sO $NET/genesis.json && curl -s $NET/genesis.json.sha256 | sha256sum -c \
-  && sh -c "$STATESYNC")
-saicond start --home ~/.saicon --minimum-gas-prices 0nscn \
-  --p2p.persistent_peers "<node-id>@p2p.saicon.world:26656"
+  && sh -c "$STATESYNC" && sed -i 's#^iavl-disable-fastnode = .*#iavl-disable-fastnode = true#' app.toml)   # by hand: only the image's entrypoint does it for you
+saicond start --home ~/.saicon --minimum-gas-prices 0nscn --p2p.persistent_peers "$PEERS"
 # after "Snapshot restored" and the first "executed block": stop it (Ctrl-C) and start it again
 ```
+
+To take upgrades by themselves as the image does, run the binary under Cosmovisor v1.7.3 instead:
+copy it to `~/.saicon/cosmovisor/genesis/bin/saicond`, set `DAEMON_NAME=saicond`,
+`DAEMON_HOME=$HOME/.saicon`, `DAEMON_ALLOW_DOWNLOAD_BINARIES=true`,
+`DAEMON_DOWNLOAD_MUST_HAVE_CHECKSUM=true` and `DAEMON_RESTART_AFTER_UPGRADE=true`, and start
+`cosmovisor run start --home ~/.saicon --minimum-gas-prices 0nscn` with the same peer.
 
 **Why the one restart.** Right after the snapshot is restored, the node asks its peers how far
 the chain has got. With a single peer the answer can arrive late, and the node then decides it is
 already at the top and follows new blocks one at a time instead of downloading the gap. Restarted
 once, it downloads the gap at full speed: on the DevNet a node 1,000 blocks behind caught up in
-under a minute. Restart only after the first `executed block`: a node stopped between the restore
+under a minute. With Docker the restart is `docker restart $NAME` (RUN_A_NODE.md step 5). Restart
+only after the first `executed block`: a node stopped between the restore
 and its first block refuses to start again (*"state and store height mismatch"*), and has to be
 reset (`saicond comet unsafe-reset-all --home …`) and synced again.
 
 ### Choose what the node keeps
 
-Three profiles, set by flags on `start` (or the same keys in `config/app.toml`). They differ only
-in how much history the node stores; every one follows the chain and can serve as a peer.
+Three profiles: `NODE_PROFILE=validator|full|archive` for the image's entrypoint (default
+`validator`), flags on `start` for the binary, or the same keys in `config/app.toml`. They differ
+only in how much history the node stores; every one follows the chain and can serve as a peer.
 
 | Profile | Keeps | For | Flags to add to `start` |
 |---|---|---|---|
@@ -158,13 +187,17 @@ Add `--state-sync.snapshot-interval 1000 --state-sync.snapshot-keep-recent 2` to
 the node offers state-sync snapshots: a later operator can then join from a recent snapshot
 instead of replaying the chain. The validator profile cannot drop blocks inside the evidence
 window whatever `--min-retain-blocks` says: the node keeps what consensus safety needs first.
-The Docker setups in this repository take the same choice as `NODE_PROFILE=validator|full|archive`.
+The entrypoint applies the profile and the snapshot settings on every start, so changing
+`NODE_PROFILE` and starting the container again is enough. Whatever the profile, a node that joins
+by state sync holds history from its snapshot height on: an archive started this way keeps every
+block and state from that height.
 
 ### Check it has synced
 
+With Docker, [RUN_A_NODE.md step 6](RUN_A_NODE.md#6-check-it-has-caught-up). With the binary:
+
 ```bash
-docker exec saicon-mynode saicond status --home /home/saicon/.saicon \
-  | jq '.sync_info | {height: .latest_block_height, catching_up}'
+saicond status | jq '.sync_info | {height: .latest_block_height, catching_up}'
 ```
 
 Done when `catching_up` is `false` and the height keeps climbing. A node that is not a validator
@@ -173,15 +206,16 @@ stops here: it follows the chain, serves queries, and adds a peer to the network
 ## 3. A key, and tokens for it
 
 ```bash
-docker exec -it saicon-mynode saicond keys add operator --home /home/saicon/.saicon
+docker exec -it $NAME saicond keys add operator --home $H      # RUN_A_NODE.md step 8
 ```
 
-Inside the container the key is encrypted with a passphrase you choose here, and every
-transaction asks for it again — so run `keys` and `tx` commands with `docker exec -it`. From here
-on, the commands are written for the binary; in Docker prefix them with
-`docker exec -it saicon-mynode` and add `--home /home/saicon/.saicon`.
+Inside the container the key is stored in the node home on the volume, encrypted with a passphrase
+you choose here, and every later `keys` or `tx` command asks for it again — so run them with
+`docker exec -it`. From here on, the commands are written for the binary; in Docker prefix them
+with `docker exec -it $NAME` and add `--home $H` (the variables of RUN_A_NODE.md step 2).
 
-Write the **mnemonic** down offline — it is the only way back to the key. Send the printed
+The command prints a 24-word **mnemonic**. Write it down on paper, offline, and never paste it into
+a chat, an issue or a file — it is the only way back to the key. Send the printed
 `saicon1…` **address** (never the mnemonic) to whoever funds you. On the DevNet that is the SAiCoN
 team; ask for 2,000 SCN plus about 100 SCN to spare.
 
@@ -205,10 +239,12 @@ smaller than it looks, with most of it bonded — still printed `code: 0` at bro
 
 ## 4. Become a validator
 
-Write the validator description. The `pubkey` is your node's consensus key:
+Write the validator description. The `pubkey` is your node's consensus key (with Docker,
+[RUN_A_NODE.md step 10](RUN_A_NODE.md#10-register-the-validator) writes the whole file inside the
+container):
 
 ```bash
-docker exec saicon-mynode saicond comet show-validator --home /home/saicon/.saicon
+saicond comet show-validator --home ~/.saicon
 ```
 
 ```json
@@ -229,18 +265,18 @@ docker exec saicon-mynode saicond comet show-validator --home /home/saicon/.saic
 saicond tx staking create-validator validator.json --from operator \
   --chain-id saicon-devnet-1 --fees 0nscn --gas 600000
 saicond q tx <txhash>                                       # code 0
-saicond q validatorregistry validator <your-saiconvaloper…>  # v0.9.x: STATUS_ACTIVE; v0.10.0: STATUS_BONDING until attested, then STATUS_ACTIVE
+saicond q validatorregistry validator <your-saiconvaloper…>  # STATUS_BONDING until attested, then STATUS_ACTIVE
 ```
 
-`create-validator` with the 2,000 SCN self-bond uses **203,389 gas** on v0.10.0 (197,780 on v0.9.1;
-both measured in the app test harness), so the 200,000 default runs out (`out of gas in location:
+`create-validator` with the 2,000 SCN self-bond uses **203,389 gas** (measured on v0.10.0 in the app
+test harness; 197,780 on v0.9.1), so the 200,000 default runs out (`out of gas in location:
 ReadFlat`). Send `--gas 600000`, as above and as the rehearsal scripts do, or `--gas auto
 --gas-adjustment 1.5`. Fees are 0 on the DevNet, so the limit costs nothing.
 
-Your validator address is `saicond keys show operator --bech val -a`. On v0.9.x the validator moves
-to `STATUS_ACTIVE` on bond by itself, with `compliance_flag: true`; from v0.10.0 it does so once its
-entity is attested (§5), and you can read where it stands with
-`saicond q entityregistry validator-entity <saiconvaloper…>` (`attested`, `entity_id`, `pending`).
+Your validator address is `saicond keys show operator --bech val -a`. The validator moves to
+`STATUS_ACTIVE`, with `compliance_flag: true`, at the end of the block in which its entity is
+attested (§5); read where it stands with `saicond q entityregistry validator-entity <saiconvaloper…>`
+(`{}` before the attestation; then `attested`, `entity_id`, and `pending` while it waits for a seat).
 It starts earning once it is in the bonded set, `ACTIVE`, and has Empirical Points, which accrue over closed epochs — the reward gate is `ACTIVE ∧ C=1 ∧ EP>0`
 ([DEVELOPMENT.md](DEVELOPMENT.md) §2.5).
 
@@ -249,17 +285,21 @@ It starts earning once it is in the bonded set, `ACTIVE`, and has Empirical Poin
 | Rule | Value | What you see if you break it |
 |---|---|---|
 | Own stake to enter | ≥ 2,000 SCN, from your own account — delegations never count | `self-bond below the entry floor` (code 1103) |
-| Room under the global cap | your stake ≤ the network's headroom | `global bonded cap reached` |
-| Room under the per-validator cap | your stake ≤ the validator cap | `validator cap reached` |
-| Lock-up | your own stake cannot be withdrawn for **60 days** after you bond | `validator self-stake is locked` |
+| Room under the global cap | your stake ≤ the network's headroom | `global bonded cap reached` (code 1101) |
+| Room under the per-validator cap | your stake ≤ the validator cap | `validator cap reached` (code 1102) |
+| Lock-up | your own stake cannot be withdrawn for **60 days** after you bond; leaving after that takes the 21-day unbonding period | `validator self-stake is locked` (code 1104) |
 | Longer lock-up *(v0.9.1)* | `register-validator` may commit to more than 60 days, up to **10 years** (315,360,000 s) | `requested self-stake lock-up is longer than the chain maximum` (code 1106) |
-| Leaving | withdraw **all** of your own stake, or keep at least 2,000 SCN — nothing in between | `remaining self-bond would fall below the entry floor` |
+| Leaving | withdraw **all** of your own stake, or keep at least 2,000 SCN — nothing in between | `remaining self-bond would fall below the entry floor` (code 1104) |
 | Attested entity *(v0.10.0)* | your validator is a member of an entity that an attestor has attested; no more than **2** of an entity's validators hold `ACTIVE` seats | the validator stays `STATUS_BONDING` (bonded in consensus, no score, no rewards) until attested or until a seat frees |
 | Entity stake cap *(v0.10.0)* | the entity's validators together take at most 5% of the base the validator cap uses (floored by `entity_cap_floor`) | `entity aggregate stake cap reached` (code 1114); `validator takes no new stake while its entity standing is frozen` (code 1115) |
 | Gas *(v0.10.0)* | `create-validator` uses 203,389 and a delegation into an 8-member entity 202,600, both over the 200,000 default — send `--gas 600000` or `--gas auto --gas-adjustment 1.5` | `out of gas in location: ReadFlat` |
 | Fees | `--fees 0nscn` on the DevNet | — |
 | Validators per delegator *(v0.9.0)* | an account delegates to at most **3** validators; your own validator does not count | `delegator already holds the maximum number of validators` (code 1112) |
 | Minimum delegation *(v0.9.0)* | 100 SCN per delegation | `delegation below the minimum` (code 1113) |
+
+A version in brackets is the release that brought the rule; every rule in the table is in force on
+v0.11.0. Codes 1101–1104 (the caps and the floor) and 1112–1115 come from `x/stakeengine`; the
+lock-up's 1104 and 1106 from `x/validatorregistry`.
 
 The current caps and headroom:
 
@@ -268,7 +308,8 @@ curl -s https://api.saicon.world/saicon/chain/stakeengine/v1/caps | jq
 ```
 
 The 60-day lock-up matters for testing too: stake you bond into a validator stays there for 60
-days. Bond the minimum unless you mean it.
+days. Bond the minimum unless you mean it. Leaving a validator without the self-stake lock-up is
+planned for S11, as chain upgrade v0.12.0; until then the lock-up applies to every validator.
 
 ### The VRF key and the shadow draw *(v0.10.0)*
 
@@ -413,12 +454,13 @@ If hiding matters, give the validator a new IP address (the consensus key `priv_
 stays; only the address changes).
 
 **1. Start the two sentries first.** Each is a node from §2 on the `full` profile with
-state-sync snapshots on (`--state-sync.snapshot-interval 1000 --state-sync.snapshot-keep-recent 2`)
-— the DevNet join steps above apply to each one unchanged: genesis checked against its checksum,
-state sync, the one restart. A sentry holds **no validator or operator key**: `init` gives it a
+state-sync snapshots on — with Docker, [RUN_A_NODE.md steps 1–6](RUN_A_NODE.md#join-the-devnet)
+with `NODE_PROFILE=full` (the entrypoint turns snapshots on); with the binary, the full profile's
+flags plus `--state-sync.snapshot-interval 1000 --state-sync.snapshot-keep-recent 2`. The join
+applies to each one unchanged: genesis checked against its checksum, state sync, the one restart. A sentry holds **no validator or operator key**: `init` gives it a
 throw-away `priv_validator_key.json`, which is never bonded. Open inbound `26656` to the world; keep
-`26657`, `1317` and `9090` closed to the public, with RPC on `127.0.0.1` (the §2 start already
-leaves it there). **A sentry never serves public RPC**: `/net_info` and `/dump_consensus_state` are
+`26657`, `1317` and `9090` closed to the public, with RPC on `127.0.0.1` (the §2 steps already
+leave it there). **A sentry never serves public RPC**: `/net_info` and `/dump_consensus_state` are
 ordinary routes, not unsafe ones, and they list every peer's id and address, the validator's included.
 Public RPC and REST go on a separate full node that peers with the sentries and never with the
 validator.
@@ -427,8 +469,8 @@ validator.
 a signing key). Do this on the validator before the sentries are configured, and on each sentry:
 
 ```bash
-# Docker: from the node's volume
-docker run --rm -v saicon-mynode:$H $IMG comet show-node-id --home $H
+# Docker: from the node's volume ($NAME, $H and $IMG as in RUN_A_NODE.md steps 1–2)
+docker run --rm -v $NAME:$H $IMG comet show-node-id --home $H
 # binary
 saicond comet show-node-id --home ~/.saicon
 ```
@@ -456,23 +498,26 @@ setkey private_peer_ids       'private_peer_ids = "VALIDATOR_ID"'
 setkey unconditional_peer_ids 'unconditional_peer_ids = "VALIDATOR_ID"'
 setkey addr_book_strict       'addr_book_strict = false'
 
-# Docker: the same four edits on the volume, before `docker run … start`
-docker run --rm -v saicon-mynode:$H --entrypoint sh $IMG -c "cd $H/config && sed -i \
-  -e 's#^pex = .*#pex = true#' \
-  -e 's#^private_peer_ids = .*#private_peer_ids = \"VALIDATOR_ID\"#' \
-  -e 's#^unconditional_peer_ids = .*#unconditional_peer_ids = \"VALIDATOR_ID\"#' \
-  -e 's#^addr_book_strict = .*#addr_book_strict = false#' config.toml"
+# Docker: the same four edits in the running sentry, plus the validator appended to the
+# persistent peer that step 3 wrote; then restart it
+docker exec $NAME sh -c 'cd /home/saicon/.saicon/config && sed -i \
+  -e "s#^pex = .*#pex = true#" \
+  -e "s#^private_peer_ids = .*#private_peer_ids = \"VALIDATOR_ID\"#" \
+  -e "s#^unconditional_peer_ids = .*#unconditional_peer_ids = \"VALIDATOR_ID\"#" \
+  -e "s#^addr_book_strict = .*#addr_book_strict = false#" \
+  -e "s#^persistent_peers = \"\(.*\)\"#persistent_peers = \"\1,VALIDATOR_ID@VALIDATOR_PRIVATE_IP:26656\"#" config.toml
+grep -E "^(pex|private_peer_ids|unconditional_peer_ids|addr_book_strict|persistent_peers) " config.toml'
+docker restart $NAME
 ```
 
-Start the sentry with the validator next to the DevNet peer as persistent peers, and the full
-profile's flags (§2) plus snapshots (binary shown; for Docker add the same after the image name, and
-publish `-p 26656:26656`):
+With the binary, start the sentry with the validator next to the DevNet peer as persistent peers,
+and the full profile's flags (§2) plus snapshots:
 
 ```bash
 saicond start --home ~/.saicon --minimum-gas-prices 0nscn \
   --pruning custom --pruning-keep-recent 100000 --pruning-interval 10 --min-retain-blocks 0 \
   --state-sync.snapshot-interval 1000 --state-sync.snapshot-keep-recent 2 \
-  --p2p.persistent_peers "<node-id>@p2p.saicon.world:26656,VALIDATOR_ID@VALIDATOR_PRIVATE_IP:26656"
+  --p2p.persistent_peers "$PEERS,VALIDATOR_ID@VALIDATOR_PRIVATE_IP:26656"     # PEERS as in §2
 ```
 
 **4. Start the validator, once both sentries are synced.** It is a node from §2 on the `validator`
@@ -495,17 +540,17 @@ saicond start --home ~/.saicon --minimum-gas-prices 0nscn \
   --rpc.laddr tcp://127.0.0.1:26657 \
   --p2p.persistent_peers "SENTRY_A_ID@SENTRY_A_IP:26656,SENTRY_B_ID@SENTRY_B_IP:26656"
 
-# Docker: genesis and state sync as in §2 (steps 1–2), then the same three edits, then start with the
-# same flags after the image name. Publish 26656 on the private address only.
-docker run --rm -v saicon-mynode:$H --entrypoint sh $IMG -c "cd $H/config && sed -i \
-  -e 's#^pex = .*#pex = false#' \
-  -e 's#^addr_book_strict = .*#addr_book_strict = false#' \
-  -e 's#^external_address = .*#external_address = \"\"#' config.toml"
-docker run -d --name saicon-mynode -v saicon-mynode:$H -p VALIDATOR_PRIVATE_IP:26656:26656 $IMG \
-  start --home $H --minimum-gas-prices 0nscn \
-  --pruning custom --pruning-keep-recent 100000 --pruning-interval 10 --min-retain-blocks 302400 \
-  --rpc.laddr tcp://127.0.0.1:26657 \
-  --p2p.persistent_peers "SENTRY_A_ID@SENTRY_A_IP:26656,SENTRY_B_ID@SENTRY_B_IP:26656"
+# Docker: RUN_A_NODE.md steps 1-3, then these edits on the volume BEFORE the first start, so the
+# validator never dials the public peer step 3 wrote; then step 4 on the validator profile, with
+# 26656 published on the private address only. RPC stays on 127.0.0.1, as init writes it.
+docker run --rm -v $NAME:$H --entrypoint sh $IMG -c 'cd /home/saicon/.saicon/config && sed -i \
+  -e "s#^pex = .*#pex = false#" \
+  -e "s#^addr_book_strict = .*#addr_book_strict = false#" \
+  -e "s#^external_address = .*#external_address = \"\"#" \
+  -e "s#^persistent_peers = .*#persistent_peers = \"SENTRY_A_ID@SENTRY_A_IP:26656,SENTRY_B_ID@SENTRY_B_IP:26656\"#" config.toml
+grep -E "^(laddr|pex|addr_book_strict|external_address|persistent_peers) " config.toml'
+docker run -d --name $NAME --restart unless-stopped -v $NAME:$H -p VALIDATOR_PRIVATE_IP:26656:26656 \
+  -e NODE_PROFILE=validator --entrypoint /usr/local/bin/entrypoint-singlenode.sh $IMG
 ```
 
 The validator has no public RPC or REST (leave `[api] enable = false` in `app.toml`). Its firewall
@@ -524,17 +569,17 @@ image has `wget` and `jq` but no `curl`) and, for the binary, with `curl` on the
 
 ```bash
 # --- on a sentry: the validator is among its peers
-docker exec saicon-mynode sh -c 'wget -qO- http://127.0.0.1:26657/net_info | jq -r ".result.peers[].node_info.id"'
+docker exec $NAME sh -c 'wget -qO- http://127.0.0.1:26657/net_info | jq -r ".result.peers[].node_info.id"'
 curl -s localhost:26657/net_info | jq -r '.result.peers[].node_info.id'                   # binary
 #   -> lists VALIDATOR_ID (and the peers the sentry found)
 
 # --- on the validator: only its two sentries (RPC is loopback, so on the machine itself)
-docker exec saicon-mynode sh -c 'wget -qO- http://127.0.0.1:26657/net_info | jq -r ".result.n_peers, (.result.peers[].node_info.id)"'
+docker exec $NAME sh -c 'wget -qO- http://127.0.0.1:26657/net_info | jq -r ".result.n_peers, (.result.peers[].node_info.id)"'
 curl -s 127.0.0.1:26657/net_info | jq -r '.result.n_peers, (.result.peers[].node_info.id)'  # binary
 #   -> 2, SENTRY_A_ID, SENTRY_B_ID and nothing else
 
 # --- on each sentry: its address book must not contain the validator
-docker exec saicon-mynode sh -c "jq '.addrs | length' $H/config/addrbook.json; grep -c VALIDATOR_ID $H/config/addrbook.json"
+docker exec $NAME sh -c "jq '.addrs | length' $H/config/addrbook.json; grep -c VALIDATOR_ID $H/config/addrbook.json"
 jq '.addrs | length' ~/.saicon/config/addrbook.json; grep -c VALIDATOR_ID ~/.saicon/config/addrbook.json   # binary
 #   -> the first number is how many addresses the book holds, the second must be 0
 #      (grep exits 1 when its count is 0; that is the expected answer here)
@@ -564,8 +609,11 @@ docker compose -f chain/docker-compose.testnet.yml -f chain/docker-compose.testn
 | `validator set is empty after InitGenesis` at start | the genesis is the one `init` wrote, not the network's. Replace it (§1), then reset the data from the failed start (next row) |
 | the same error **after** replacing the genesis | the failed first start left state in `data/`. `saicond comet unsafe-reset-all --home …` clears it (keeps your keys), then start again |
 | `set min gas price in app.toml or flag or env variable` | start with `--minimum-gas-prices 0nscn` |
+| `BeginBlocker failed error="validator does not exist"`, then `CONSENSUS FAILURE!!!`, on the first block after a state-sync restore *(on the v0.11.0 image, or the binary)* | the restored node's fast-node index lacks the staking module's entries (`saicond q staking params` shows `unbonding_time: 0s`), while the state and its app hash are correct. Set `iavl-disable-fastnode = true` in `app.toml` and start the node again: it executes the block and goes on ([RUN_A_NODE.md, common issues](RUN_A_NODE.md#common-issues), for Docker). The v0.11.1 image sets it itself when state sync is on. Seen on two of three restores of the DevNet's 634,000 snapshot on 28 November 2026 (UTC); fixed upstream in cosmos/iavl v1.2.8 |
 | `sh: curl: not found` inside the container | the image has no `curl`; use `saicond status`, or `wget -qO-` |
-| `n_peers = 0`, never syncs | wrong peer address — re-read the node id (§1); inbound 26656 closed on the peer; clock skew |
+| `no matching manifest for linux/arm64/v8` on `docker pull` | the image is built for `linux/amd64`: `export DOCKER_DEFAULT_PLATFORM=linux/amd64` to run it under emulation, or use the `linux_arm64` release binary (§2) |
+| `UPGRADE "<name>" NEEDED` and the node stops | a node started without Cosmovisor (`saicond start`, or the image without its entrypoint) reached an upgrade height: start it again on the release the upgrade names, or run it under Cosmovisor (§2) |
+| `n_peers = 0`, never syncs | wrong peer address — re-read the peer from `chain.json` (§1); outbound 26656 blocked; clock skew |
 | `catching_up` stays `true` | not actually peered, or the peer itself is stuck |
 | a transfer "succeeded" but nothing arrived | the broadcast's `code: 0` is not the result — `saicond q tx <hash>` shows what happened (§3) |
 | `account … not found` when querying a new address | it has never received anything yet — the funding has not landed |
@@ -575,6 +623,7 @@ docker compose -f chain/docker-compose.testnet.yml -f chain/docker-compose.testn
 | `not designated this round` from `submit-vrf` *(v0.10.0)* | no key of yours counts in this round, or another member of your entity is the designated submitter. A new key counts one to two rounds after it is bound; `saicond q randomness round` lists the pool and who is designated |
 | `the key file is not the key bound for this round` *(v0.10.0)* | `vrf_key.json` holds a different key from the one bound for your validator. Use the file made for the bound key; a new key needs a new offer and a re-attestation |
 | `has not offered this key` on an attestation *(v0.10.0)* | the operator has not sent `offer-vrf-key` with this exact key; the attestor cannot bind it first |
+| the PoP reward does not show in the operator's balance *(v0.11.0)* | it is paid through `x/distribution`: commission to the operator, the rest to the delegators, the self-delegation included. `saicond q distribution commission <saiconvaloper…>` and `saicond q distribution rewards <saicon1…>` show it; `saicond tx distribution withdraw-rewards <saiconvaloper…> --commission --from operator --chain-id saicon-devnet-1 --fees 0nscn` collects both (the Docker form is in [RUN_A_NODE.md](RUN_A_NODE.md#10-register-the-validator)) |
 | validator active but earns nothing | rewards go only to validators in the bonded set (the top `max_validators` by stake), `ACTIVE`, compliant and with Empirical Points. EP accrue over closed epochs: `saicond q participation ep <saiconvaloper…>`. Compliance is `saicond q compliance compliance <saiconvaloper…>` — no record counts as compliant |
 
 ## 9. Rehearse it locally
@@ -582,14 +631,17 @@ docker compose -f chain/docker-compose.testnet.yml -f chain/docker-compose.testn
 ```bash
 docker compose -f chain/docker-compose.yml build                        # builds saicond:dev
 bash chain/scripts/rehearse-join.sh                                     # ~2 minutes
-IMAGE=ghcr.io/saicon-network/saicon:v0.11.0 bash chain/scripts/rehearse-join.sh
+IMAGE=ghcr.io/saicon-network/saicon:v0.11.1 bash chain/scripts/rehearse-join.sh   # the release image
 ```
+
+On an ARM64 machine, `export DOCKER_DEFAULT_PLATFORM=linux/amd64` before the release-image run.
 
 It starts node A as the DevNet's genesis node, then has B and C each join from an empty node:
 genesis from A's RPC, a peer, sync, a key, tokens from someone who has them (B is funded by A, C by
 B), a refused 1,000 SCN validator, then two real ones that turn `ACTIVE`. Finally it stops B and
 then A to show which outage halts the chain. Everything runs in its own Docker network with no
-host ports, and is removed at the end (`KEEP=1` keeps it for poking around).
+host ports, and is removed at the end (`KEEP=1` keeps it for poking around). Its nodes join a chain
+a few blocks old, from genesis; a DevNet node joins by the state sync of §2.
 
 ## 10. Getting help
 

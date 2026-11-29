@@ -12,7 +12,7 @@ staying compliant, being reliable), not only for the stake behind them.
 
 ## Status
 
-**v0.11.0 is a DevNet release.** The Proof of Participation cycle runs end to end: scores and
+**v0.11.1 is a DevNet release.** The Proof of Participation cycle runs end to end: scores and
 Empirical Points are computed and paid every epoch, and six invariants are checked every block and
 halt the chain if one is violated. Delegation routes itself: a delegator names a validator and,
 when that validator is at its cap, the rest of the stake is spread over other well-participating
@@ -31,7 +31,7 @@ You need Docker with the Compose plugin. A single local node, using the public i
 ```bash
 docker run -d --name saicon -p 26657:26657 -p 1317:1317 \
   --entrypoint /usr/local/bin/entrypoint-singlenode.sh \
-  ghcr.io/saicon-network/saicon:v0.11.0
+  ghcr.io/saicon-network/saicon:v0.11.1
 ```
 
 The entrypoint creates a fresh single-validator chain on first start; `docker rm -f saicon`
@@ -48,7 +48,7 @@ docker compose -f chain/docker-compose.yml up -d
 Blocks start in 10 to 20 seconds. Host ports: RPC 26657, REST 1317.
 
 ```bash
-curl -s localhost:26657/health                         # {} = OK
+curl -s localhost:26657/health  # {"jsonrpc":"2.0","id":-1,"result":{}} = OK
 curl -s localhost:26657/status | grep latest_block_height
 docker compose -f chain/docker-compose.yml down -v      # stop and wipe
 ```
@@ -60,10 +60,14 @@ The full guide is [chain/docs/RUN_A_NODE.md](chain/docs/RUN_A_NODE.md); hardware
 
 ## Join the DevNet
 
-[chain/docs/MULTINODE-JOIN.md](chain/docs/MULTINODE-JOIN.md) walks through joining the running
-DevNet from an empty node: fetch the genesis, sync, get tokens, register a validator. Its
-rehearsal script, `chain/scripts/rehearse-join.sh`, does the whole journey locally in about two
-minutes, so you can see it work before you touch a real network.
+[chain/docs/RUN_A_NODE.md](chain/docs/RUN_A_NODE.md#join-the-devnet) has the commands to join the
+running DevNet from an empty node: the genesis and a peer, a state-sync snapshot, then tokens and a
+validator. [chain/docs/MULTINODE-JOIN.md](chain/docs/MULTINODE-JOIN.md) gives the reasoning, the
+validator's rules and the sentry layout. Its rehearsal script, `chain/scripts/rehearse-join.sh`,
+plays three operators on one machine in about two minutes: one starts a network, and the other two
+each take its genesis and a peer, sync, get tokens and register a validator. Its nodes join a
+young local chain from genesis and catch up by replaying its blocks, so the state sync a DevNet
+node uses is not part of it.
 
 ## Where to read
 

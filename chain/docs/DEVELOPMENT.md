@@ -20,7 +20,14 @@ analytics → off-chain backend; programmable app logic → CosmWasm (Q1).
 
 ---
 
-## 1. Current state (as-built, v0.11.0 — 2026-11-27)
+## 1. Current state (as-built, v0.11.1 — 2026-11-29)
+
+**v0.11.1 (29 Nov 2026) is an image patch**: the binary's state machine is v0.11.0's. The node image's
+entrypoint sets `iavl-disable-fastnode = true` in `app.toml` whenever `config.toml` has state sync
+enabled (never back to false). Cause: on cosmos/iavl v1.2.2 a state-sync restore can leave the staking
+store's fast-node index empty, and the node halts on the first block after the snapshot
+(`BeginBlocker failed error="validator does not exist"`). Upstream fixed it in iavl v1.2.8; the
+dependency bump is S11 work, after which the entrypoint step can go.
 
 ### 1.1 Modules
 

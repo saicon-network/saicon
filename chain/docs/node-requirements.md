@@ -3,7 +3,9 @@
 ![Disk over two years, by node profile](node-sizing.svg)
 
 These are a guide, sized from measurements on a running node with margin on top.
-Do your own testing before committing to hardware you cannot change later.
+Do your own testing before committing to hardware you cannot change later. SAiCoN is a
+standard Cosmos SDK v0.53.8 chain on CometBFT v0.38.25, so a node behaves like any Cosmos SDK
+node of its size; how to set one up, step by step, is in [RUN_A_NODE.md](RUN_A_NODE.md).
 
 Pick one:
 
@@ -39,6 +41,10 @@ the end.
 | **Open ports** | 26656 | 26656 | 26656 |
 | **Operating system** | Linux x64 | Linux x64 | Linux x64 |
 | **Uptime target** | none | 99.0% | 99.5% |
+
+**Architecture.** The release ships `saicond` for Linux on x86-64 and on ARM64. The published
+Docker image (`ghcr.io/saicon-network/saicon`) is built for x86-64 only; on ARM64, run the
+release binary.
 
 **CPU.** Clock speed matters more than core count — the node verifies signatures
 and hashes state, and neither parallelises well. Four cores is enough at any size

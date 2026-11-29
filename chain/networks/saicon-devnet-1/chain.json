@@ -28,13 +28,13 @@
   },
   "codebase": {
     "git_repo": "https://github.com/saicon-network/saicon",
-    "recommended_version": "v0.10.1",
-    "compatible_versions": ["v0.10.0", "v0.10.1"],
+    "recommended_version": "v0.11.0",
+    "compatible_versions": ["v0.11.0"],
     "language": { "type": "go", "version": "1.25" },
     "binaries": {
-      "linux/amd64": "https://github.com/saicon-network/saicon/releases/download/v0.10.1/saicond_v0.10.1_linux_amd64?checksum=sha256:128b8b642e834504805f0d2b4d6077be85e395f80335a401e657083bfe11b5d5",
-      "linux/arm64": "https://github.com/saicon-network/saicon/releases/download/v0.10.1/saicond_v0.10.1_linux_arm64?checksum=sha256:2d5da28975c1a3bfbd7ec153623faf2c33b4d4d016c5d7778a7d0c64c802a5e3",
-      "darwin/arm64": "https://github.com/saicon-network/saicon/releases/download/v0.10.1/saicond_v0.10.1_darwin_arm64?checksum=sha256:85cbab6817dc0219d9a2a12af8e327f705dda96a0af37421779f0be995ba9094"
+      "linux/amd64": "https://github.com/saicon-network/saicon/releases/download/v0.11.0/saicond_v0.11.0_linux_amd64?checksum=sha256:01f5502b5925e2ed486dbc3a9bceb0146892b494a0a2c55d53dbea515afb86bc",
+      "linux/arm64": "https://github.com/saicon-network/saicon/releases/download/v0.11.0/saicond_v0.11.0_linux_arm64?checksum=sha256:1a5430aff477689072c2c94d7c64534ffd537896568b6d6a4ca4290e5a53c4b3",
+      "darwin/arm64": "https://github.com/saicon-network/saicon/releases/download/v0.11.0/saicond_v0.11.0_darwin_arm64?checksum=sha256:28cb483be3fa53861be93d8ccb47eda53efe9987e608181a97a8accce28dd216"
     },
     "sdk": { "type": "cosmos", "version": "0.53.8" },
     "consensus": { "type": "cometbft", "version": "0.38.25" },

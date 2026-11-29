@@ -23,7 +23,7 @@ SHA-256 of what is submitted (re-check with `shasum -a 256` right before opening
 `chain.json` changed, refresh `recommended_version`, the binary checksums and the node id first):
 
 ```
-39a2da611d25998dbd579f9bc48d2e681aede2757425a5542a9feca4f28609a8  chain.json
+5079caaa0fac5ff13326dbca6b07d691120ae2837fe9bc00daf60e2b7e84b1d3  chain.json
 9385ae7fe9b09d9bb936619a8df0ab83a57ba1bac496c9ab46f084f458253204  assetlist.json
 f56f2f6ed16c3bc73a7b61095c69e7ebb445963133c0c0d9ec39ea29f4058670  images/scn.png
 46d618f74c10f07c2c1419f2cf17d24aa979651a0cb208e9a1453990ebe75d7d  images/scn.svg

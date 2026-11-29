@@ -19,7 +19,7 @@ limitations, are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) §1.
 
 ## Quick Start
 
-The fastest path is Docker (nothing else to install). For development you need Go 1.25 + Ignite. Full operator guide: **[docs/RUN_A_NODE.md](docs/RUN_A_NODE.md)**.
+The fastest path is Docker (nothing else to install). For development you need Go 1.25 + Ignite. To join the DevNet as a full node or a validator, follow the step-by-step operator guide: **[docs/RUN_A_NODE.md](docs/RUN_A_NODE.md)**.
 
 ### Run with Docker
 
@@ -32,8 +32,8 @@ docker compose -f docker-compose.yml up -d
 The `saicond:dev` image is built, genesis is initialized on first start (validator key, gentx, REST enabled), and the node starts with `--minimum-gas-prices 0nscn`. Blocks start flowing after ~10-20 seconds.
 
 ```bash
-curl -s localhost:26657/health                       # {} = OK
-curl -s localhost:26657/status | grep latest_block_height
+curl -s localhost:26657/health  # {"jsonrpc":"2.0","id":-1,"result":{}} = OK
+curl -s localhost:26657/status | grep -o '"latest_block_height":"[0-9]*"'
 docker compose -f docker-compose.yml down -v          # stop + wipe
 ```
 
@@ -48,8 +48,8 @@ docker compose -f docker-compose.testnet.yml up -d --build
 `genesis-init` (one-shot) builds the shared 3-validator genesis + `peers.txt`, then `node0/node1/node2` start and peer with each other via docker service-name DNS. Check:
 
 ```bash
-curl -s localhost:26657/validators | grep total       # "total": "3"
-curl -s localhost:26657/net_info   | grep n_peers      # "n_peers": "2"
+curl -s localhost:26657/validators | grep -o '"total":"[0-9]*"'     # "total":"3"
+curl -s localhost:26657/net_info   | grep -o '"n_peers":"[0-9]*"'   # "n_peers":"2"
 docker compose -f docker-compose.testnet.yml down -v   # stop + wipe
 ```
 

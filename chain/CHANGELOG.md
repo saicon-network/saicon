@@ -3,6 +3,28 @@
 All notable changes to the SAiCoN chain. Versions are git tags; the binary
 reports its version via `git describe`.
 
+## v0.11.1 — 2026-11-29
+
+Image-only patch: no chain logic changes, no upgrade, no vote. The binary's state machine is the
+one of v0.11.0, and a node already running v0.11.0 needs nothing.
+
+- **The node image sets `iavl-disable-fastnode = true` itself when the node state-syncs.**
+  `docker/entrypoint-singlenode.sh` checks `config.toml` on every start; if `[statesync]` has
+  `enable = true`, it sets the key in `app.toml` (whole-value substitution, added before the first
+  table if a home lacks it) and logs `[entrypoint] state sync is on: iavl-disable-fastnode = true
+  in app.toml`. It never sets it back to false: a home restored from a snapshot needs it for as long
+  as the binary links cosmos/iavl v1.2.2, even after state sync is switched off.
+  Why: on iavl v1.2.2 a node restored from a state-sync snapshot can come up with the fast-node
+  index empty for the staking store, and halts on the first block after the snapshot with
+  `BeginBlocker failed error="validator does not exist"` (2 of 3 restores of the DevNet's 634,000
+  snapshot on 28 November). Upstream fixed it in cosmos/iavl v1.2.8; moving the binary to it is S11
+  work (`go.mod` is untouched here).
+- `chain/docs/RUN_A_NODE.md` and `MULTINODE-JOIN.md` §2 move to the v0.11.1 image, and the operator
+  no longer edits `app.toml` by hand. The binary path (`saicond` without the entrypoint) still sets
+  the key by hand.
+- `saicond version` in the v0.11.1 image prints v0.11.1 while the DevNet reports v0.11.0 until its
+  next upgrade: the same state machine under two image tags.
+
 ## v0.11.0 — 2026-11-27
 
 State-breaking: `x/participation` goes to consensus version 2, and the PoP reward takes a new
