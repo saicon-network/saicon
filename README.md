@@ -60,6 +60,7 @@ The full guide is [chain/docs/RUN_A_NODE.md](chain/docs/RUN_A_NODE.md); hardware
 
 ## Join the DevNet
 
+The [quick start](chain/docs/QUICKSTART.md) joins it as a full node in three pasted blocks of commands.
 [chain/docs/RUN_A_NODE.md](chain/docs/RUN_A_NODE.md#join-the-devnet) has the commands to join the
 running DevNet from an empty node: the genesis and a peer, a state-sync snapshot, then tokens and a
 validator. [chain/docs/MULTINODE-JOIN.md](chain/docs/MULTINODE-JOIN.md) gives the reasoning, the

@@ -1,5 +1,7 @@
 # Run a SAiCoN node
 
+New to this? The [quick start](QUICKSTART.md) gets a node running in three blocks; this guide explains each step.
+
 SAiCoN is a standard **Cosmos SDK** chain: Cosmos SDK v0.53.8 on **CometBFT** v0.38.25, binary
 `saicond`, base denom `nscn` (1 SCN = 100,000,000 nscn), bech32 prefix `saicon`. Cosmovisor, the
 Cosmos SDK and CometBFT documentation, Keplr and Leap, and the usual Cosmos libraries all apply
