@@ -246,7 +246,9 @@ What a v0.11.0 validator meets, in short: at least **2,000 SCN** of its own stak
 turns `STATUS_ACTIVE` only once an attestor has **attested the entity** it belongs to. The full table,
 with the errors you see when a rule refuses you, is
 [MULTINODE-JOIN.md §5](MULTINODE-JOIN.md#5-the-rules-your-validator-meets). Validator exit without
-the self-stake lock-up is planned for S11, as v0.12.0; until it ships, the 60-day lock-up applies.
+the self-stake lock-up is planned for S11, as v0.12.0: an exit request takes effect at the next epoch
+boundary, and the validator's own stake returns 50 days after that, in one piece; delegators keep the
+21-day unbonding. Until it ships, the 60-day lock-up applies.
 
 A validator in production sits behind two sentries and never takes the public peer of step 3:
 [MULTINODE-JOIN.md §7](MULTINODE-JOIN.md#run-the-validator-behind-sentries). The steps below are

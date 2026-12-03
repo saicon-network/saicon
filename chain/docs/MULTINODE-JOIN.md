@@ -309,7 +309,9 @@ curl -s https://api.saicon.world/saicon/chain/stakeengine/v1/caps | jq
 
 The 60-day lock-up matters for testing too: stake you bond into a validator stays there for 60
 days. Bond the minimum unless you mean it. Leaving a validator without the self-stake lock-up is
-planned for S11, as chain upgrade v0.12.0; until then the lock-up applies to every validator.
+planned for S11, as chain upgrade v0.12.0: an exit request takes effect at the next epoch boundary,
+and the validator's own stake returns 50 days after that, in one piece; delegators keep the 21-day
+unbonding. Until then the lock-up applies to every validator.
 
 ### The VRF key and the shadow draw *(v0.10.0)*
 

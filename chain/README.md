@@ -19,7 +19,7 @@ limitations, are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) §1.
 
 ## Quick Start
 
-The fastest path is Docker (nothing else to install). For development you need Go 1.25 + Ignite. To join the DevNet as a full node or a validator, follow the step-by-step operator guide: **[docs/RUN_A_NODE.md](docs/RUN_A_NODE.md)**.
+The fastest path is Docker (nothing else to install). For development you need Go 1.25 + Ignite. To join the DevNet, start with the quick start, **[docs/QUICKSTART.md](docs/QUICKSTART.md)**: three blocks of commands to a synced full node. The step-by-step operator guide, including how to become a validator, is **[docs/RUN_A_NODE.md](docs/RUN_A_NODE.md)**.
 
 ### Run with Docker
 
@@ -246,6 +246,7 @@ chain/
 ├── proto/                          ← .proto files
 ├── testutil/                       ← test helpers
 └── docs/                           ← architectural docs
+    ├── QUICKSTART.md               ← quick start: a synced node in three blocks
     ├── RUN_A_NODE.md               ← operator guide (Docker + source)
     ├── validators/                 ← Validator System Spec
     ├── architecture/               ← module map, app.go layering
