@@ -110,7 +110,7 @@ done
 
 cat > "$OUT/README.txt" <<TXT
 Complete corresponding source of the copyleft-licensed Alpine Linux packages in the
-SAiCoN node image. aports/<origin>/ holds each package's build recipe (APKBUILD) and
+SAICON node image. aports/<origin>/ holds each package's build recipe (APKBUILD) and
 patches from $src (branch $BRANCH), each at the commit that builds the installed
 version; distfiles/ holds the upstream sources the recipes fetch${DISTFILES_MIRROR:+ (through $DISTFILES_MIRROR)}, each checked
 against the sha512 in its recipe.

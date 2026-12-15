@@ -22,4 +22,10 @@ var (
 	ErrBelowMinDelegation  = errors.Register(ModuleName, 1113, "delegation below the minimum")
 	ErrEntityCapReached    = errors.Register(ModuleName, 1114, "entity aggregate stake cap reached")
 	ErrEntityFrozen        = errors.Register(ModuleName, 1115, "validator takes no new stake while its entity standing is frozen")
+
+	// Commission bounds (S11, v0.12.0).
+	ErrCommissionAboveCeiling      = errors.Register(ModuleName, 1116, "commission rate above the commission ceiling")
+	ErrMaxCommissionAboveCeiling   = errors.Register(ModuleName, 1117, "commission max rate above the commission ceiling")
+	ErrCommissionFloorOutOfBounds  = errors.Register(ModuleName, 1118, "commission floor outside its bounds")
+	ErrCommissionFloorAboveCeiling = errors.Register(ModuleName, 1119, "commission floor above the commission ceiling")
 )

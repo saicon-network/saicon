@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"cosmossdk.io/core/address"
+	"cosmossdk.io/math"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -29,7 +30,32 @@ type StakingKeeper interface {
 	// UnbondingTime is the fallback cooldown length used only when the staking
 	// validator record cannot be read at begin-unbonding.
 	UnbondingTime(ctx context.Context) (time.Duration, error)
-	// Methods imported from account should be defined here
+
+	// The exit lifecycle (v0.12.0, ADR-0017). GetDelegation reads the operator's
+	// own stake; HasMaxUnbondingDelegationEntries keeps a request from being
+	// accepted when its boundary undelegation could not be; Undelegate carries the
+	// exit out in the first block after the boundary (T0); GetBondedValidatorsByPower
+	// sizes the boundary's safety rule; Jail re-jails a validator unjailed after
+	// its exit.
+	GetDelegation(ctx context.Context, delAddr sdk.AccAddress, valAddr sdk.ValAddress) (stakingtypes.Delegation, error)
+	HasMaxUnbondingDelegationEntries(ctx context.Context, delAddr sdk.AccAddress, valAddr sdk.ValAddress) (bool, error)
+	Undelegate(ctx context.Context, delAddr sdk.AccAddress, valAddr sdk.ValAddress, sharesAmount math.LegacyDec) (time.Time, math.Int, error)
+	GetBondedValidatorsByPower(ctx context.Context) ([]stakingtypes.Validator, error)
+	Jail(ctx context.Context, consAddr sdk.ConsAddress) error
+
+	// The 50-day return of an exit's own stake (v0.12.0, ADR-0017) uses
+	// x/staking's own hold on an unbonding entry. The AfterUnbondingInitiated
+	// hook reads the new entry by id and puts it on hold; the release finds it
+	// again, re-indexes it under a fresh id when the id index did not survive a
+	// zero-height restart (x/staking's InitGenesis does not restore it), and
+	// lets it complete.
+	GetUnbondingType(ctx context.Context, id uint64) (stakingtypes.UnbondingType, error)
+	GetUnbondingDelegationByUnbondingID(ctx context.Context, id uint64) (stakingtypes.UnbondingDelegation, error)
+	PutUnbondingOnHold(ctx context.Context, id uint64) error
+	UnbondingCanComplete(ctx context.Context, id uint64) error
+	IncrementUnbondingID(ctx context.Context) (uint64, error)
+	SetUnbondingDelegation(ctx context.Context, ubd stakingtypes.UnbondingDelegation) error
+	SetUnbondingDelegationByUnbondingID(ctx context.Context, ubd stakingtypes.UnbondingDelegation, id uint64) error
 }
 
 // ActivationGate decides whether a validator may enter STATUS_ACTIVE.

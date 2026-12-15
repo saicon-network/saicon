@@ -36,3 +36,26 @@ var EpochBlocksMissedKey = collections.NewPrefix("emi_participation")
 // WarpKey is the prefix for the Warp storage map (ADR-0009 §2), keyed by
 // validator operator address bytes.
 var WarpKey = collections.NewPrefix("warp_participation")
+
+// EpochBlocksProposedKey and EpochProposerTurnsKey are the block-quality
+// counts of the epoch in progress (PS v2, S11), keyed by validator operator
+// address bytes and reset with the uptime counters at each epoch boundary: the
+// blocks the validator proposed, and the proposer turns its share of the voting
+// power gave it.
+var EpochBlocksProposedKey = collections.NewPrefix("epr_participation")
+var EpochProposerTurnsKey = collections.NewPrefix("ept_participation")
+
+// EpochFirstCommitKey is, per validator operator address bytes, the height of
+// the first block of the epoch in progress whose commit included it (PS v2,
+// S11 review): a validator missing from a later commit left the set and
+// entered it again. Reset with the uptime counters.
+var EpochFirstCommitKey = collections.NewPrefix("efc_participation")
+
+// EpochGovProposalsKey is the set of governance proposal ids whose voting
+// period has overlapped the epoch in progress (PS v2, S11).
+var EpochGovProposalsKey = collections.NewPrefix("egp_participation")
+
+// GovVotesKey is the set of votes recorded at vote time, keyed by (proposal
+// id, validator operator address bytes) (PS v2, S11). x/gov deletes its own
+// votes at tally; these live until the proposal leaves its voting period.
+var GovVotesKey = collections.NewPrefix("gvr_participation")

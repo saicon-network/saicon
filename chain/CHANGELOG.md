@@ -1,7 +1,332 @@
 # Changelog
 
-All notable changes to the SAiCoN chain. Versions are git tags; the binary
+All notable changes to the SAICON chain. Versions are git tags; the binary
 reports its version via `git describe`.
+
+## v0.12.0 — Unreleased
+
+S11. **State-breaking**: one in-place upgrade, `v0.12.0`, applied by its upgrade handler at a halt
+height. The upgrade preserves the DevNet state. The handler runs, in order: the commission bounds
+(`upgradeV0120Commission`), the module migrations (x/validatorregistry to consensus version 2,
+x/participation to 3, and the new x/selection from its default genesis), the PS v2 values and the
+governance record (`upgradeV0120PS`), the start of x/selection in stock mode with the set CometBFT
+holds (`upgradeV0120Selection`), and a log of every self-stake lock-up still running. Any error
+halts the upgrade. The upgrade adds one store, `selection`.
+
+### Validator exit and the 50-day return (ADR-0017)
+
+Open validator positions. The upgrade runs x/validatorregistry's migration to consensus version 2,
+which changes no record (the exit is a new optional field), and logs every self-stake lock-up still
+running.
+
+#### Changed
+
+- **No mandatory self-stake lock-up.** `MsgRegisterValidator.lockup_duration_seconds = 0` now means
+  no lock-up, and a validator created without registering gets 0. A positive value up to ten years
+  is a voluntary lock, enforced as before; a negative one is refused. A lock recorded before
+  v0.12.0 keeps its recorded start and duration and runs to its recorded expiry; nothing happens
+  automatically when it expires.
+- **A validator leaves only through an exit request.** A withdrawal of the operator's own stake that
+  would leave less than `MinSelfDelegation` is refused (`ErrExitNotPossible`, code 1109) while the
+  record is live; while an exit is pending every own-stake withdrawal is refused (`ErrExitPending`,
+  code 1108). The rule holds in the ante handler (`OwnStakeDecorator`, which replaces the lock-up
+  decorator; authz is unwrapped, fail-closed at depth 5) and in the x/stakeengine staking hook for
+  the governance, group and ICA paths. The two entry-floor refusals of x/stakeengine now say "to
+  leave, request an exit (MsgRequestExit)".
+- **The delegation router never sends stake to a leaving validator.** A validator with an exit on
+  its record, pending or effective, is refused as the primary and skipped as overflow.
+
+#### Added
+
+- **`MsgRequestExit`** (`saicond tx validatorregistry request-exit`). Accepted for a live record
+  whose validator holds own stake, whose stake is not locked (refused with the unlock time), with
+  no exit already pending or in effect and room for one more unbonding entry. There is no
+  cancellation. The exit takes effect at the next x/participation epoch boundary after the request:
+  the epoch closing at the boundary is scored and paid with the validator in it, and in the
+  BeginBlock of the next block (T0) x/stakeengine has all of the operator's own stake undelegated
+  and T0 written on the record. x/staking takes the validator's power out in T0's EndBlock and
+  CometBFT applies it two blocks later, so T0 + 1 is the last block the validator signs. Later
+  epochs have no reward decision for it. With epochs off every block is a boundary for the requests
+  made before it, and T0 is the block after the request.
+- **Safety at the boundary.** Exits go in order of request height, then address. One is deferred to
+  the next boundary when it would remove the last bonded validator, or when the exits applied at
+  this boundary would reach a third of the bonded tokens; the first exit at a boundary always goes.
+- **The exiting operator's own stake comes back 50 days after T0** (project decision 2026-12-03).
+  The exit's unbonding entry is put on hold in x/staking (`PutUnbondingOnHold`, from the
+  `AfterUnbondingInitiated` hook, recognised by the exit's context marker); x/staking leaves it in
+  place when it matures at day 21, and x/validatorregistry's EndBlock releases it at the first block
+  at or past T0 + 50 days (`UnbondingCanComplete`), paying the operator at once and emitting
+  `validator_exit_stake_returned` with the amount. `ExitStakeReturnPeriod` (50 days) is a constant,
+  not a parameter. Only that entry is held: delegators, even those unbonding in T0, and an
+  operator's undelegation outside an exit keep the 21 days. The held entry is slashed like any
+  unbonding entry by a double-sign proven within the evidence window, including one in T0 or T0 + 1:
+  the entry is created in the block whose x/staking EndBlock takes the power out, so the own
+  stake's share of such a slash falls on the entry and the delegators lose only theirs. An exit
+  whose entry could not be held is deferred (reason `error`); an exit with no own stake left at T0
+  is recorded as returned at T0.
+- **Until the own stake is back.** `MsgUnjail` and the operator's `MsgCancelUnbondingDelegation`
+  are refused in the ante (`ErrExitEffective`, code 1110); a delegation from the operator to its
+  validator is refused on every path by the registry's `BeforeDelegationCreated` hook, which also
+  covers a cancellation executed through gov, group, the ICA host or authz; a validator cannot be
+  created again at the operator's address; and an unjail that bypassed the ante is undone by a
+  re-jail in x/validatorregistry's EndBlock. A return after that goes through x/staking's unbonding →
+  bonded transition and clears the exit. The stake queue does not fill a validator with an exit on
+  its record, pending or effective.
+- **Visible state.** `ValidatorMetadata.exit` (requested height and time; effective height and
+  time, unbonded amount and unbonding completion time; `unbonding_id`, `stake_return_time`,
+  `stake_returned` and `stake_returned_time`), the `PendingExits` query
+  (`/saicon/chain/validatorregistry/v1/exits/pending`, `saicond q validatorregistry pending-exits`,
+  in processing order) and the `HeldExits` query (`/saicon/chain/validatorregistry/v1/exits/held`,
+  `saicond q validatorregistry held-exits`, in return order), both paginated; the events
+  `validator_exit_requested`, `validator_exit_effective` (with `unbonding_id` and
+  `stake_return_time`), `validator_exit_deferred`, `validator_exit_enforced`,
+  `validator_exit_stake_returned` and `validator_exit_hold_broken`.
+- **Restart safety.** A zero-height export and import keeps the hold: x/staking's genesis keeps the
+  entry's id and hold count, and the release indexes the entry again under a fresh id when
+  x/staking's unbonding-id index did not survive. An exit after a restart whose new entry gets the
+  id of an older own entry (the id counter starts again) gives the new entry a fresh id before
+  holding it, so it takes effect at the first boundary and holds only its own entry. This is the
+  hold's safety only: once an epoch has closed, a zero-height restart can stop the chain at V-7
+  (x/participation's epoch ids start again; DEVELOPMENT §1.4, planned for S12).
+- **Hold check (invariant V-18).** "An exit's own stake is never released before its return time"
+  is checked in every EndBlock; a break is logged and emitted as `validator_exit_hold_broken`,
+  without halting.
+- `./scripts/rehearse-upgrade-v0.12.0.sh` rehearses the whole v0.12.0 upgrade from v0.11.1 on one
+  node: the handler's steps logged in order, the commission bounds, x/participation at consensus
+  version 3, x/selection's params (`min_seats` 1) and its set equal to CometBFT's, a second
+  validator that joins without a lock-up, leaves after a boundary and shows its T0 and return
+  time, then a drawn round whose rotation seats the validator at its VP power, two PS v2 epochs
+  after it and no failed selection step; `./scripts/rehearse-cosmovisor.sh` takes
+  `UPGRADE=v0.12.0`. The simulation gains a `MsgRequestExit` operation.
+
+### Validator commission within governed bounds (ADR-0013)
+
+A delegator chooses a validator's commission inside a known range: every validator's rate lies
+between a floor and a ceiling, both set by governance within limits fixed in code
+([ADR-0013](docs/adr/ADR-0013-bounded-dao-authority.md), *Implementation (S11)*;
+`docs/DEVELOPMENT.md` §2.8).
+
+- **The floor is x/staking's `min_commission_rate`.** The upgrade raises it from 0 to **5%** on
+  the DevNet; governance moves it in [0, 15%], never above the ceiling. Both genesis scripts pin
+  5%.
+- **The ceiling is the new `x/stakeengine.max_commission_rate`**, **20%**, moved by governance in
+  [5%, 25%] and never below the floor. It holds for a validator's rate and for its declared max
+  rate: `MsgCreateValidator` above it is refused with code 1116 (`commission rate … is above the
+  commission ceiling …`) or 1117 (`commission max rate … is above the commission ceiling …`),
+  `MsgEditValidator` with 1116. A floor out of its limits fails with 1118, a floor above the
+  ceiling or a ceiling below the floor with 1119.
+- **On every path:** a new ante decorator (authz unwrapped, fail-closed past depth 5); a guard
+  around the message router that x/gov, x/group, x/authz, the ICA host and controller and IBC
+  transfer now execute through; and the staking hook on validator creation.
+- **Clamping.** The upgrade, genesis and any governance change that narrows the range bring every
+  validator outside it inside: the rate into the range, the max rate down to the ceiling, the max
+  change rate down to the max rate, the update time kept. One `commission_clamped` event per
+  validator, with the values before and after and the reason (`upgrade`, `genesis`,
+  `governance`). The DevNet's validator (10%, max 20%) is inside and is not touched.
+- **A max rate is permanent.** x/staking lets no validator change its own max rate, so a max rate
+  lowered by the upgrade or by a later cut of the ceiling stays lowered even if governance raises
+  the ceiling again. A floor raise can move a max rate up to the new rate, and a max change rate
+  can shrink when it exceeded the new max rate.
+- **New query** `commission-bounds` (`/saicon/chain/stakeengine/v1/commission_bounds`): the floor,
+  the ceiling and the limits governance moves them in.
+- **Upgrade.** The `v0.12.0` handler calls `upgradeV0120Commission`
+  (`app/upgrade_v0120_commission.go`) first. Until it runs, stakeengine params stored by v0.11.x
+  carry no ceiling, every commission check fails closed and the params fail `Validate()`, so no
+  step that validates the whole stakeengine params runs before it. It validates only the ceiling
+  itself.
+
+### Participation Score v2 (ADR-0009)
+
+`x/participation` goes to consensus version 3 (ADR-0009 *Implementation (S11)*).
+
+- **The Participation Score has three signals.** `PS = 0.50·Uptime + 0.35·BlockQuality +
+  0.15·Governance`, each on 0-100, with the weights renormalised over the signals that have input
+  in the epoch; a signal with no input is never replaced by a constant. `computed_score` is PS / 100
+  on the 0-1 scale it always had, so EP, the delegation router and the stake queue now read the
+  multi-signal score; WARP reads the PS.
+  - **BlockQuality** is proposer-turn success, `min(100, 100 × proposed / (expected − 2.125))`:
+    BeginBlock counts the blocks whose header names each validator, and adds each voter's share of
+    the commit's voting power as its expected turns. The 2.125 turns are what CometBFT's proposer
+    selection can withhold from a validator that misses none in a stable set or after a single
+    join, where an always-up validator scores 100. With other changes to the set in the epoch it
+    can fall a fraction of a turn beyond that (at most 0.83 turns in random change-set sweeps),
+    which near the floor of expected turns costs many points (lowest seen 82.2, at 3.34 expected
+    turns). Below
+    `block_quality_min_expected` expected turns the signal has no input, and neither has a
+    validator that left the CometBFT set and entered it again in the epoch, or entered it twice
+    (`reentered_set`), recognised from the height of its first commit of the epoch.
+  - **Governance** is the share of the proposals whose voting period overlapped the epoch that
+    the validator's operator account voted on. x/gov deletes votes at tally, so the module records
+    them through x/gov's `AfterProposalVote` and `AfterProposalDeposit` hooks; a vote stands for
+    as long as its proposal is open and x/gov holds it (an expedited tally deletes every vote and
+    can leave the proposal open). The hooks never fail a governance message.
+- **Outage freeze.** When the scored validators below `outage_uptime_floor` hold more than
+  `outage_share_threshold` of the consensus power of those with enough uptime observations, summed over
+  the epoch's commits, no scored validator's WARP moves that epoch: `participation_outage` is emitted (with
+  `power_below` and `power_counted`), every snapshot carries `outage = true`, and `warp_held`
+  names each validator. PS and EP are written as in any other epoch.
+- **Telemetry grace.** A validator scored at the close but present in fewer of the epoch's
+  commits than a tenth of the most any scored validator was in (at least one) has missing
+  telemetry: usually it is in none, or it entered the set in the epoch's last blocks. The first
+  such epoch is no evidence: no PS, WARP held (`warp_held`, reason `telemetry_grace`), nothing
+  earned, the idle epochs before it decayed. A consecutive one scores 0 if the validator signed
+  none of its blocks, and is graced again if it signed any. An epoch with no
+  observation no longer reads as uptime 1. A validator with enough observations that signed
+  none of them scores 0 as well, whatever its votes.
+- **The snapshot carries the breakdown** in new fields 10-25: `ps_version`, the three signals
+  (absent when no input; `null` in REST JSON), the weights used, `ps`, `outage`,
+  `telemetry_missing`, `telemetry_grace`, `blocks_proposed`, `proposer_turns_expected`,
+  `gov_proposals`, `gov_proposals_voted`, `reentered_set`. The existing snapshot query and
+  `saicond q participation snapshot` return them; older snapshots keep `ps_version` 0.
+  `participation_score_computed` gains `ps`, the three signals, `outage` and `telemetry_grace`.
+- **Three governed params with hard bounds:** `outage_uptime_floor` 0.50 in [0.10, 0.90],
+  `outage_share_threshold` 1/3 in [0.20, 0.50], `block_quality_min_expected` 3 in [3, 10].
+  `MsgUpdateParams` and genesis refuse values outside them.
+- **Invariant V-16b**, the PS v2 sibling of V-16: checked at every epoch close, logged, never
+  halts.
+- **Upgrade.** `Migrate2to3` writes the three defaults and keeps every stored param. The v0.12.0
+  handler also calls `upgradeV0120PS` (`app/upgrade_v0120_ps.go`), which writes the DevNet values
+  and seeds the governance record from x/gov: the proposals in their voting period and the votes
+  validator operators already cast on them. A failed seed is logged and does not stop the upgrade.
+- **Genesis** exports and imports the block-quality counts, the first-commit heights and the
+  governance record of the epoch in progress.
+- WARP stays frozen while a validator is not ACTIVE, and the reward split among eligible
+  validators is unchanged.
+
+### Active-set selection: voting power into consensus (ADR-0008)
+
+#### Added
+
+- **`x/selection`: the CometBFT validator set is selected, and each seat's power is its voting
+  power** (ADR-0008 §1 and §3, *Implementation (S11)*; design
+  the design notes). At every x/randomness rotation
+  the module seats `ranking_seats` (53) validators of the pool by WARP and `lottery_seats` (22)
+  drawn from the rest with the round's seed, weight ∝ quality², one ticket per verified entity.
+  While x/staking's `max_validators` is 75 the rest holds at most 22 validators, so every ticket
+  wins and the seed orders entry under the change cap; the lottery decides seats once a later
+  raise lets more than 75 validators bond.
+  The pool is `ACTIVE ∧ C = 1 ∧ WARP ≥ warp_threshold` among x/staking's bonded validators, with
+  the entity caps (2 seats, the entity stake cap) applied before both stages. Each seat's
+  consensus power is `floor(min(bonded, validator_cap) · WARP/100 · C / 10^6)`, at least 1,
+  recomputed every block.
+- **Liveness guards.** A round that is not drawn keeps the set. Every step goes through the change
+  cap: a rotation, and the move to x/staking's set after fewer seats than `min_seats` or
+  `enabled = false`, which takes one stock step per block. At each step the validators that have
+  not signed since they entered hold at most `max_power_change` (0.25) of the power: entrants are
+  deferred and leavers held over, a new validator's power is limited until its first vote, and
+  when no entrant fits, a seat is free and every held validator has signed, exactly one is
+  admitted as exempt with `cap_met = false`, so a set of one or two can grow. Targets beyond the
+  seat count are cut. A seat is ejected in the block x/staking jails or unbonds its validator, or
+  its power reaches 0 (C = 0 does that); a registry status, a filed exit and the WARP threshold
+  keep a validator out of the pool, and it leaves at the next rotation. A failed step (an error or
+  a panic) is discarded and keeps the set, less the validators x/staking jailed, unbonded or left
+  at power 0 in that block, with the same power limit on the rest; consensus state keeps fixed
+  reasons only. When no validator CometBFT holds that has signed stays in a step, a leaver that
+  has signed and can keep signing is held over; when none can stay, the targets are seated in
+  full: x/staking's bonded set outside a rotation (the stock step, the eject-only step, and the
+  move to stock mode from selected mode, `no signed seat stays`; the eject-only step moves to
+  stock mode too), the set a stock chain writes in that block, or a rotation's targets by seat
+  priority; a held validator that has not signed stays only as one of them, none of the new set
+  has signed yet, and the step emits `selection_set_replaced`. Until one of them signs, no step
+  drops a validator x/staking still bonds: a rotation is skipped, and a seat ejected in selected
+  mode moves the module to stock mode. When x/staking bonds no validator at all, every validator
+  is removed and the chain stops at that block, as it did before v0.12.0
+  (`selection_no_bonded_validator`); while it bonds any, no step writes an empty set. Entrants are
+  not proven live; every assumption is listed in design R5.
+- **Queries:** `params`, `active-set` (the set CometBFT holds, with each seat's kind, VP, power
+  and `signed`, and in stock mode the `pending` validators the set does not hold yet),
+  `rotation [round]`, `latest-rotation` (the inputs, the draw, who was dropped, deferred and held
+  over, the exempt entrant, the shares, `cap_met` and the reason), under
+  `/saicon/chain/selection/v1/`. Events `selection_snapshot`, `selection_rotation`,
+  `selection_rotation_skipped`, `selection_fallback`, `selection_seat_ejected`,
+  `selection_stock_step` (with `replaced`), `selection_set_replaced`, `selection_step_failed`,
+  `selection_no_bonded_validator`.
+- **Invariant V-17** (logged, never halts): at most 75 seats and at most the seat count; the
+  mirror is never empty and equals the seats in selected mode, and no seat is kept in stock mode;
+  every ranking and lottery seat was in its round's pool, within its entity's seat limit; every
+  held-over seat was in the set before; an exempt entrant only with `cap_met = false`, seated,
+  from outside the previous set.
+- `./scripts/demo-selection.sh`: a five-validator network that rotates and shows CometBFT's set
+  equal to the query, then keeps producing blocks after the unseated validator's node stops and
+  after a seated one's node stops and x/slashing jails it (its seat is ejected in that block).
+
+#### Changed
+
+- **x/staking no longer returns the validator updates**; x/selection, the last EndBlocker,
+  does. Staking's updates are kept as the stock-power history: the power each validator would
+  have under stock x/staking, effective two blocks after the block that made it, pruned once no
+  admissible evidence can reach it.
+- **Slashing is by stake, not by VP.** x/slashing reads x/staking through an adapter that turns
+  the power the evidence carries into the stock power in force at the infraction, so a seated
+  double-signer loses exactly `slash_fraction_double_sign` of its stake. x/compliance records an
+  offence with the same stock power.
+- **Fees are split by consensus power.** The SDK uses each validator's power in the commit.
+  In selected mode it reflects VP, subject to transition limits. The PoP epoch pool stays
+  equally divided among eligible validators in the consensus set. Fees offset new issuance.
+- **A bonded validator outside the consensus set** is not scored by x/participation (no
+  snapshot; its idle epochs decay EP when it is next scored, as for a non-ACTIVE validator; its
+  WARP is frozen at or above `warp_threshold` and recovers below it, next item) and gets no PoP
+  reward (`not in the consensus set`). In
+  stock mode a bonded validator is outside the set only while it waits to enter (`pending`).
+- **A validator left out for a low WARP comes back.** While a bonded, registry-ACTIVE validator
+  is outside the consensus set with its WARP below `warp_threshold`, each epoch close raises
+  that WARP by `warp_rise × (warp_initial − WARP)`, at least 1 point, toward `warp_initial`,
+  keeping its `last_epoch`, with no snapshot, EP or reward, and emits a new `warp_recovered`
+  event (`validator`, `epoch_id`, `warp_before`, `warp_after`, `eligible`). At or above the
+  threshold the WARP stays frozen. From 55 at the defaults it crosses 65 after five closes
+  (65.23775) and is in the pool of the next rotation snapshot. No new parameter and no new
+  state; ADR-0009 *Implementation (S11)*.
+- The x/randomness seed draws the lottery seats from `v0.12.0` (project decision 2026-11-27,
+  superseding ADR-0008's interim policy; every ticket wins while x/staking bonds at most 75); x/randomness's own draw record is unchanged and still names
+  entities without weight.
+
+#### Upgrade
+
+- Adds the `selection` store. `upgradeV0120Selection` (called by the `v0.12.0` handler after the
+  module migrations) sets the default params with `min_seats = 1`, starts in stock mode with the
+  set CometBFT holds (every validator of it counted as signed), seeds the stock-power history and marks the rounds already closed as
+  processed. The upgrade block changes nothing in CometBFT; the first selected set comes at the
+  first rotation whose snapshot is taken after the upgrade.
+
+### Evidence
+
+- **Fixed: misbehaviour against a validator x/staking has removed no longer halts the chain.**
+  x/evidence v0.1.1 returns x/staking's `validator does not exist` for a duplicate vote or a
+  light-client attack whose validator x/staking no longer holds, and the error fails the block on
+  every node. x/staking removes a validator with no delegations when its unbonding completes, 21
+  days (`max_age_duration`) after the block that took its power out, so evidence for the last block
+  it signed stays inside the duration limit for one block after the removal, whatever the block
+  interval; and CometBFT admits evidence while it is within `max_age_num_blocks` or
+  `max_age_duration`, so when the average block interval, halts included, is above 6 s the block
+  limit outlives such a validator for longer. Anyone holding its duplicate votes could stop the
+  chain with `broadcast_evidence`. The app now filters each block's
+  misbehaviour before x/evidence (`app/evidence_wiring.go`): such an item is dropped, logged at
+  error level and reported in a `misbehavior_dropped` event (`consensus_address`,
+  `infraction_height`, `reason`); the other items reach x/evidence unchanged and in order, and a block
+  without such an item is handled exactly as before. x/evidence already ignores misbehaviour against a
+  validator that is unbonded. Found by the 250-block simulation, which reached it through the exit of
+  a jailed validator. No migration: no block applied before v0.12.0 carries such an item, since
+  applying it halted the chain.
+- The filter checks each item's own validator, not a redelegation's destination: x/staking's
+  `SlashRedelegation` can remove an Unbonded destination mid-slash and fail the block, which a
+  delegator alone cannot reach but a governance decrease of `unbonding_time` can (DEVELOPMENT
+  §1.4; planned for S12).
+
+### State sync
+
+- **IAVL v1.2.8** replaces v1.2.2. A snapshot import could leave the staking index incomplete
+  even with the right app hash. `TestStateSyncStakingAfterRestore` checks validator reads and
+  the first signed block after a restore across an import batch boundary. The v0.12.0 image
+  leaves `iavl-disable-fastnode` untouched. Keep existing overrides on older restored nodes.
+
+### Chain-registry submission package
+
+- **Chain-registry submission package** (S11, roadmap R4). `chain/networks/chain-registry/testnets/saicondevnet/`
+  holds the `chain.json`, `assetlist.json` and logo exactly as the pull request to
+  `cosmos/chain-registry` adds them, validated with the registry's own validator
+  (`@chain-registry/cli`), its JSON lint and its data checks; `chain/networks/chain-registry/PR.md`
+  carries the pull request text, the commands and what changes in these files at v0.12.0. Submission is
+  deferred. The package does not change the chain.
 
 ## v0.11.1 — 2026-11-29
 
@@ -135,10 +460,6 @@ with no upgrade. The release opens the DevNet to operators outside the team.
   (the DevNet upgraded in place, so the current build cannot replay its first blocks), the three
   node profiles, a validator that talks only to its own sentries and is never announced, and
   where to ask for help. `./scripts/test-sentry-layout.sh` exercises the sentry layout.
-- **Test tokens.** The DevNet faucet (`faucet/` at the repository root) gives 100 SCN per
-  request, one minimum delegation, once per address and once per network every 24 hours, within
-  a 5,000 SCN daily budget. It is a tab of the explorer, which fills in the address of a connected
-  wallet.
 - **Operator support** through GitHub Issues forms: a node operator question and a bug report.
 
 ### Fixed
@@ -664,7 +985,7 @@ configurable and independent.
   move the size before mainnet.
 - **The emergency liveness floor is restated against the new size** — at least
   90% of seats filled, 68 of 75, replacing 54 of 60.
-- **The product name is SAiCoN in prose**, interfaces and documentation. Chain
+- **The product name is SAICON in prose**, interfaces and documentation. Chain
   identifiers are untouched and stay lowercase: `saicon-devnet-1`, the bech32
   prefixes, the binary and the module routes are case-sensitive, and a
   "correction" there yields a valid-looking address belonging to nobody.
@@ -715,7 +1036,7 @@ that has been *running* loses the state those fields carry when it is exported.
   activation, the evidence ladder, and the appeal path.
 - **A read and wallet integration specification** for an application building
   against the chain, in English and Russian: what the deployed node serves, which
-  endpoints are standard Cosmos and which are specific to SAiCoN.
+  endpoints are standard Cosmos and which are specific to SAICON.
 - **The unbonding period is pinned in both genesis paths** at 1,814,400 s. It had
   been the SDK default that happened to agree, while four scripts described it in
   comments as a decision of ours. The three-node stand also gained the evidence
@@ -823,7 +1144,7 @@ is no upgrade handler; a running chain cannot be migrated in place.
   nothing moved a validator to `UNBONDING` or `INACTIVE`, and both staking hooks
   were empty. Leaving the bonded set now records the exit and moves
   `ACTIVE`/`QUARANTINED` → `UNBONDING`; removal by `x/staking` completes it to
-  `INACTIVE`. The cooldown is the chain's own 21-day unbonding period — SAiCoN
+  `INACTIVE`. The cooldown is the chain's own 21-day unbonding period — SAICON
   defines no second timer, so there is exactly one clock and it cannot be
   shortened. The completion instant is **frozen** when unbonding begins, so a
   later governance change of the staking parameter cannot retroactively

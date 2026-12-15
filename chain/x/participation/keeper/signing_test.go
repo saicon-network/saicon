@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"cosmossdk.io/math"
 	storetypes "cosmossdk.io/store/types"
 	addresscodec "github.com/cosmos/cosmos-sdk/codec/address"
 	"github.com/cosmos/cosmos-sdk/runtime"
@@ -87,6 +88,7 @@ func initSigningFixture(t *testing.T, sk types.StakingKeeper) *fixture {
 		authority,
 		nil,
 		sk,
+		nil,
 	)
 	if err := k.Params.Set(ctx, types.DefaultParams()); err != nil {
 		t.Fatalf("failed to set params: %v", err)
@@ -227,7 +229,8 @@ func TestRecordEpochVotes_Accumulates(t *testing.T) {
 	require.Equal(t, uint64(1), missed)
 }
 
-// Test 5: epochUptime — 3 signed / 1 missed → 0.75; 0 signed / 2 missed → 0; no blocks → 1.
+// Test 5: epochUptime — 3 signed / 1 missed → 0.75; 0 signed / 2 missed → 0;
+// no blocks → 0 (S11: missing telemetry, which ComputeEpoch graces or scores).
 func TestEpochUptime(t *testing.T) {
 	sk := signingMockStakingKeeper{consToVal: map[string]stakingtypes.Validator{}}
 	f := initSigningFixture(t, sk)
@@ -252,16 +255,18 @@ func TestEpochUptime(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "0.000000000000000000", uptime.String())
 
-	// Sub-case C: no entries at all → uptime == 1 (benefit of doubt).
+	// Sub-case C: no entries at all → uptime == 0: nothing was signed. Until
+	// S11 this read 1, "the benefit of the doubt".
 	valAddr2 := sdk.ValAddress([]byte("signing-val-addr-zzzz"))[:20]
 	uptime, signed, missed, err = f.keeper.EpochUptimeForTest(f.ctx, valAddr2)
 	require.NoError(t, err)
 	require.Equal(t, uint64(0), signed)
 	require.Equal(t, uint64(0), missed)
-	require.Equal(t, "1.000000000000000000", uptime.String())
+	require.Equal(t, "0.000000000000000000", uptime.String())
 }
 
-// Test 6: ResetEpochCounters clears both maps; epochUptime returns default 1 afterward.
+// Test 6: ResetEpochCounters clears the four tallies; epochUptime returns 0
+// (no observation) afterward.
 func TestResetEpochCounters(t *testing.T) {
 	consAddr := sdk.ConsAddress([]byte("signing-cons-addr-ffff"))[:20]
 	valAddr := sdk.ValAddress([]byte("signing-val-addr-ffff"))[:20]
@@ -276,19 +281,28 @@ func TestResetEpochCounters(t *testing.T) {
 	// Record some data first.
 	require.NoError(t, f.keeper.EpochBlocksSigned.Set(f.ctx, valAddr.Bytes(), 5))
 	require.NoError(t, f.keeper.EpochBlocksMissed.Set(f.ctx, valAddr.Bytes(), 2))
+	require.NoError(t, f.keeper.EpochBlocksProposed.Set(f.ctx, valAddr.Bytes(), 3))
+	require.NoError(t, f.keeper.EpochProposerTurns.Set(f.ctx, valAddr.Bytes(), math.LegacyNewDec(2)))
+	require.NoError(t, f.keeper.EpochFirstCommit.Set(f.ctx, valAddr.Bytes(), 7))
 
 	require.NoError(t, f.keeper.ResetEpochCounters(f.ctx))
 
-	// Both counters must be gone.
+	// All five tallies must be gone.
 	_, errS := f.keeper.EpochBlocksSigned.Get(f.ctx, valAddr.Bytes())
 	require.Error(t, errS)
 	_, errM := f.keeper.EpochBlocksMissed.Get(f.ctx, valAddr.Bytes())
 	require.Error(t, errM)
+	_, errP := f.keeper.EpochBlocksProposed.Get(f.ctx, valAddr.Bytes())
+	require.Error(t, errP)
+	_, errT := f.keeper.EpochProposerTurns.Get(f.ctx, valAddr.Bytes())
+	require.Error(t, errT)
+	_, errF := f.keeper.EpochFirstCommit.Get(f.ctx, valAddr.Bytes())
+	require.Error(t, errF)
 
-	// epochUptime must return the "no blocks" default: 1.
+	// epochUptime returns 0: no observation.
 	uptime, s, m, err := f.keeper.EpochUptimeForTest(f.ctx, valAddr)
 	require.NoError(t, err)
 	require.Equal(t, uint64(0), s)
 	require.Equal(t, uint64(0), m)
-	require.Equal(t, "1.000000000000000000", uptime.String())
+	require.Equal(t, "0.000000000000000000", uptime.String())
 }

@@ -144,14 +144,14 @@ eq "$(stk_status "$SECOND_VAL")" "BOND_STATUS_BONDED" "staking status of second"
 ok "bonded in consensus, not active in PoP: the selection layer closes this (spec §3)"
 
 step "3: the attestor attests the entity with both validators -> second is ACTIVE"
-tx tx entityregistry attest saicon-devnet-operator "SAiCoN DevNet operator" "$HASH" \
+tx tx entityregistry attest saicon-devnet-operator "SAICON DevNet operator" "$HASH" \
   "$VALOPER" "$SECOND_VAL" --from attestor "${KEYFLAGS[@]}" "${TXFLAGS[@]}"
 next_block
 eq "$(reg_status "$SECOND_VAL")" "STATUS_ACTIVE" "registry status of second"
 eq "$(ve "$SECOND_VAL" | jq -r '.pending // false')" "false" "second is no longer pending"
 
 step "4: a third validator in the same entity is refused a third seat (max_active_seats = 2)"
-tx tx entityregistry attest saicon-devnet-operator "SAiCoN DevNet operator" "$HASH" \
+tx tx entityregistry attest saicon-devnet-operator "SAICON DevNet operator" "$HASH" \
   "$VALOPER" "$SECOND_VAL" "$THIRD_VAL" --from attestor "${KEYFLAGS[@]}" "${TXFLAGS[@]}"
 validator_json "${SCRATCH}/third.json" third "$(nscn 2000)nscn"
 tx tx staking create-validator "${SCRATCH}/third.json" --from third "${KEYFLAGS[@]}" "${TXFLAGS[@]}"
@@ -180,7 +180,7 @@ ok "tokens $(jq -r '.tokens // "0"' <<<"$STAKE") nscn, entity cap $(jq -r '.enti
 
 step "6: free the third seat, give third its own entity, then revoke that entity"
 # The operator's entity is not revoked here: that would freeze the only validator's intake.
-tx tx entityregistry attest saicon-devnet-operator "SAiCoN DevNet operator" "$HASH" \
+tx tx entityregistry attest saicon-devnet-operator "SAICON DevNet operator" "$HASH" \
   "$VALOPER" "$SECOND_VAL" --from attestor "${KEYFLAGS[@]}" "${TXFLAGS[@]}"
 THIRD_HASH=$(printf '%s' "SAiCoN demo third entity" | (sha256sum 2>/dev/null || shasum -a 256) | cut -d' ' -f1)
 tx tx entityregistry attest demo-third "Demo third" "$THIRD_HASH" "$THIRD_VAL" \

@@ -32,13 +32,15 @@ var (
 	_ compliancetypes.ParticipationKeeper = participationkeeper.Keeper{}
 )
 
-// x/participation is at version 2 and its 1 -> 2 migration is registered with
-// the app's configurator, so an upgrade handler's RunMigrations reaches it
-// (ruling R9). The store is put back in its version 1 shape byte for byte: the
-// params as v0.10 wrote them, with no WARP fields at all.
+// x/participation's 1 -> 2 migration is registered with the app's
+// configurator, so an upgrade handler's RunMigrations reaches it (ruling R9).
+// The store is put back in its version 1 shape byte for byte: the params as
+// v0.10 wrote them, with no WARP fields at all. Since S11 the module is at
+// version 3, so the run continues through 2 -> 3, which adds the PS v2
+// parameters, and the result validates in full.
 func TestParticipationMigration1to2IsRegistered(t *testing.T) {
 	c := newTestChain(t)
-	require.Equal(t, uint64(2), c.app.ModuleManager.GetVersionMap()[participationtypes.ModuleName])
+	require.Equal(t, uint64(3), c.app.ModuleManager.GetVersionMap()[participationtypes.ModuleName])
 
 	ctx := c.ctx()
 	epDecay := math.LegacyMustNewDecFromStr("0.02")
@@ -59,7 +61,7 @@ func TestParticipationMigration1to2IsRegistered(t *testing.T) {
 	vm[participationtypes.ModuleName] = 1
 	after, err := c.app.ModuleManager.RunMigrations(ctx, c.app.Configurator(), vm)
 	require.NoError(t, err)
-	require.Equal(t, uint64(2), after[participationtypes.ModuleName])
+	require.Equal(t, uint64(3), after[participationtypes.ModuleName])
 
 	got, err := c.app.ParticipationKeeper.Params.Get(ctx)
 	require.NoError(t, err)
@@ -70,15 +72,21 @@ func TestParticipationMigration1to2IsRegistered(t *testing.T) {
 	require.Equal(t, participationtypes.DefaultWarpRise(), got.WarpRise)
 	require.Equal(t, participationtypes.DefaultWarpInitial(), got.WarpInitial)
 	require.Equal(t, participationtypes.DefaultWarpThreshold(), got.WarpThreshold)
+	require.Equal(t, participationtypes.DefaultOutageUptimeFloor(), got.OutageUptimeFloor)
+	require.Equal(t, participationtypes.DefaultOutageShareThreshold(), got.OutageShareThreshold)
+	require.Equal(t, participationtypes.DefaultBlockQualityMinExpected(), got.BlockQualityMinExpected)
 }
 
-// The whole path on the real app: two 5-block epochs at full uptime (the
-// harness feeds no commit votes, so every validator gets the benefit of the
-// doubt, uptime 1) take each validator's WARP 80 -> 82 -> 83.8, the snapshots
-// pin it, V-16 holds, and the preview answers through the query router with
-// that WARP while CometBFT power stays what x/staking says.
+// The whole path on the real app: two 5-block epochs at full uptime (every
+// validator signs every commit the harness feeds; withDoubleSignReady gives
+// x/slashing the signing infos it needs to accept them) take each validator's
+// WARP 80 -> 82 -> 83.8, the snapshots pin it, V-16 holds, and the preview
+// answers through the query router with that WARP while CometBFT power stays
+// what x/staking says. With three equal validators a 5-block epoch gives each
+// 5/3 expected proposer turns, below block_quality_min_expected, and no
+// proposal is open, so the PS is uptime alone: 100.
 func TestWarpAndPreviewOnTheRealApp(t *testing.T) {
-	c := newTestChain(t, withFastRounds())
+	c := newTestChain(t, withFastRounds(), withDoubleSignReady())
 	for c.height < 10 {
 		c.nextBlock(time.Second)
 	}
@@ -220,9 +228,10 @@ func TestDoubleSignNeverRewritesAClosedSnapshot(t *testing.T) {
 // V-16 is checked, never halting (S10 spec): a broken WARP row is reported in
 // the epoch's EndBlock log, and the block that closes the epoch still
 // finalizes. The row is one V-16 must keep reporting after the epoch step: a
-// validator that does not exist, "never scored" with a non-zero WARP.
+// validator that does not exist, "never scored" with a non-zero WARP. The
+// chain runs on real commits, so the others' step is a rise: 80, 82, 83.8.
 func TestBrokenWarpRowIsLoggedNotHalted(t *testing.T) {
-	c := newTestChain(t, withFastRounds())
+	c := newTestChain(t, withFastRounds(), withDoubleSignReady())
 	for c.height < 8 {
 		c.nextBlock(time.Second)
 	}
@@ -247,8 +256,11 @@ func TestBrokenWarpRowIsLoggedNotHalted(t *testing.T) {
 	require.Contains(t, out, "participation: epoch computed", "EndBlock went on past V-16")
 
 	// The others were stepped as usual.
-	w, found, err := pk.GetWarp(c.ctx(), c.vals[0].val)
-	require.NoError(t, err)
-	require.True(t, found)
-	require.Equal(t, uint64(2), w.LastEpoch)
+	for _, v := range c.vals {
+		w, found, err := pk.GetWarp(c.ctx(), v.val)
+		require.NoError(t, err)
+		require.True(t, found)
+		require.Equal(t, uint64(2), w.LastEpoch)
+		require.Equal(t, "83.800000000000000000", w.Value.String())
+	}
 }

@@ -1,9 +1,9 @@
-# Joining a SAiCoN network
+# Joining a SAICON network
 
-> Operator reference for adding a node — and then a validator — to a running SAiCoN network such
+> Operator reference for adding a node — and then a validator — to a running SAICON network such
 > as the `saicon-devnet-1` DevNet. The step-by-step commands are in [RUN_A_NODE.md](RUN_A_NODE.md);
 > this document gives the reasoning behind them, the validator's rules, the sentry layout and the
-> troubleshooting table. SAiCoN is a standard Cosmos SDK v0.53.8 chain on CometBFT v0.38.25: their
+> troubleshooting table. SAICON is a standard Cosmos SDK v0.53.8 chain on CometBFT v0.38.25: their
 > documentation, Cosmovisor, and the usual wallets and libraries apply unchanged.
 >
 > [`./scripts/rehearse-join.sh`](../scripts/rehearse-join.sh) rehearses the join of §1 to §4 on one
@@ -32,7 +32,7 @@
 
 Joining is a hand-off between two people:
 
-| The joining operator | Someone who already holds SCN (on the DevNet: the SAiCoN team) |
+| The joining operator | Someone who already holds SCN (on the DevNet: the SAICON team) |
 |---|---|
 | starts an empty node, gives it the network's genesis and a peer, waits for it to sync | — |
 | creates a key and sends its **address** | sends the operator at least **2,000 SCN** plus a little to spare |
@@ -116,6 +116,8 @@ repeated here so the two cannot drift. What they rely on:
   false. A node restored from a DevNet snapshot has come up with IAVL's fast-node index missing the
   staking module's entries and halted on its first block (§8); reading the state tree directly
   avoids it. The v0.11.0 image and the binary path do not do this: set it by hand there.
+  For new restores after the v0.12.0 upgrade, IAVL v1.2.8 needs no override. The v0.12.0
+  entrypoint leaves existing settings untouched. Keep `true` on previously restored homes.
 - **Cosmovisor's layout** is seeded once, from the image's binary. A state-synced home holds no
   `data/upgrade-info.json`, so the image's `saicond` becomes `cosmovisor/genesis`; at the next
   upgrade's height Cosmovisor backs up `data/`, downloads the release binary the plan names (its
@@ -151,7 +153,7 @@ PEERS=$(curl -s $NET/chain.json | jq -r '[.peers.persistent_peers[] | .id + "@" 
 
 saicond init my-node --chain-id saicon-devnet-1 --default-denom nscn --home ~/.saicon
 (cd ~/.saicon/config && curl -sO $NET/genesis.json && curl -s $NET/genesis.json.sha256 | sha256sum -c \
-  && sh -c "$STATESYNC" && sed -i 's#^iavl-disable-fastnode = .*#iavl-disable-fastnode = true#' app.toml)   # by hand: only the image's entrypoint does it for you
+  && sh -c "$STATESYNC" && case "$V" in v0.11.*) sed -i 's#^iavl-disable-fastnode = .*#iavl-disable-fastnode = true#' app.toml ;; esac)
 saicond start --home ~/.saicon --minimum-gas-prices 0nscn --p2p.persistent_peers "$PEERS"
 # after "Snapshot restored" and the first "executed block": stop it (Ctrl-C) and start it again
 ```
@@ -203,7 +205,7 @@ saicond status | jq '.sync_info | {height: .latest_block_height, catching_up}'
 Done when `catching_up` is `false` and the height keeps climbing. A node that is not a validator
 stops here: it follows the chain, serves queries, and adds a peer to the network.
 
-## 3. A key, and tokens for it
+## 3. Create a key and check the balance
 
 ```bash
 docker exec -it $NAME saicond keys add operator --home $H      # RUN_A_NODE.md step 8
@@ -215,27 +217,14 @@ you choose here, and every later `keys` or `tx` command asks for it again — so
 with `docker exec -it $NAME` and add `--home $H` (the variables of RUN_A_NODE.md step 2).
 
 The command prints a 24-word **mnemonic**. Write it down on paper, offline, and never paste it into
-a chat, an issue or a file — it is the only way back to the key. Send the printed
-`saicon1…` **address** (never the mnemonic) to whoever funds you. On the DevNet that is the SAiCoN
-team; ask for 2,000 SCN plus about 100 SCN to spare.
+a chat, an issue or a file — it is the only way back to the key.
 
-The funder sends it with an ordinary transfer:
-
-```bash
-saicond tx bank send <funder-key> <your-address> 210000000000nscn \
-  --chain-id saicon-devnet-1 --fees 0nscn
-```
-
-Check that it arrived — and check it by **the transaction**, not by the broadcast:
+Before bonding, check that your account has at least 2,000 SCN available for the self-bond.
+Keep a buffer for other transactions.
 
 ```bash
-saicond q tx <txhash>                     # code 0 here means it ran
 saicond q bank balances <your-address>
 ```
-
-A broadcast that returns `code: 0` only means the node accepted the transaction into its mempool.
-A transfer that then fails in the block — for example because the sender's spendable balance is
-smaller than it looks, with most of it bonded — still printed `code: 0` at broadcast.
 
 ## 4. Become a validator
 
@@ -278,7 +267,9 @@ Your validator address is `saicond keys show operator --bech val -a`. The valida
 attested (§5); read where it stands with `saicond q entityregistry validator-entity <saiconvaloper…>`
 (`{}` before the attestation; then `attested`, `entity_id`, and `pending` while it waits for a seat).
 It starts earning once it is in the bonded set, `ACTIVE`, and has Empirical Points, which accrue over closed epochs — the reward gate is `ACTIVE ∧ C=1 ∧ EP>0`
-([DEVELOPMENT.md](DEVELOPMENT.md) §2.5).
+([DEVELOPMENT.md](DEVELOPMENT.md) §2.5). From v0.12.0 a validator also has to be in the
+consensus set to receive its equal PoP share. Check `saicond q selection active-set`.
+Transaction fees are allocated separately by the actual power in each commit.
 
 ## 5. The rules your validator meets
 
@@ -287,19 +278,31 @@ It starts earning once it is in the bonded set, `ACTIVE`, and has Empirical Poin
 | Own stake to enter | ≥ 2,000 SCN, from your own account — delegations never count | `self-bond below the entry floor` (code 1103) |
 | Room under the global cap | your stake ≤ the network's headroom | `global bonded cap reached` (code 1101) |
 | Room under the per-validator cap | your stake ≤ the validator cap | `validator cap reached` (code 1102) |
-| Lock-up | your own stake cannot be withdrawn for **60 days** after you bond; leaving after that takes the 21-day unbonding period | `validator self-stake is locked` (code 1104) |
-| Longer lock-up *(v0.9.1)* | `register-validator` may commit to more than 60 days, up to **10 years** (315,360,000 s) | `requested self-stake lock-up is longer than the chain maximum` (code 1106) |
-| Leaving | withdraw **all** of your own stake, or keep at least 2,000 SCN — nothing in between | `remaining self-bond would fall below the entry floor` (code 1104) |
+| Lock-up | up to v0.11.x: your own stake cannot be withdrawn for **60 days** after you bond; leaving after that takes the 21-day unbonding period | `validator self-stake is locked` (code 1104) |
+| Lock-up *(v0.12.0)* | **none** unless you commit to one at registration; a lock recorded before v0.12.0 runs to its recorded expiry, and an exit can be requested only after it | `validator self-stake is locked` (code 1104), with the unlock time |
+| Longer lock-up *(v0.9.1)* | `register-validator` may commit to more than 60 days, up to **10 years** (315,360,000 s); from v0.12.0 any positive value up to that is a voluntary lock, and 0 is none | `requested self-stake lock-up is longer than the chain maximum` (code 1106) |
+| Leaving | up to v0.11.x: withdraw **all** of your own stake, or keep at least 2,000 SCN — nothing in between | `remaining self-bond would fall below the entry floor` (code 1104) |
+| Leaving *(v0.12.0)* | `saicond tx validatorregistry request-exit` once your stake is not locked. Unless deferred by the exit limits, the exit takes effect in the first block after the next participation-epoch boundary (T0): all of your own stake is undelegated there, the validator signs T0 and T0 + 1 for the last time and no block from T0 + 2 on, and the epoch closing at the boundary is still paid. A withdrawal that would leave less than 2,000 SCN is refused outside an exit, and every own-stake withdrawal while one is pending. See pending exits with `saicond q validatorregistry pending-exits` | `validator exit is not possible` (code 1109) · `validator exit is pending` (code 1108) |
+| Own stake after an exit *(v0.12.0)* | comes back in one piece **50 days after T0**, not after the 21-day unbonding; your delegators keep the 21-day unbonding. Until it is back, cancelling that unbonding and unjailing the validator are refused. The return time and whether the stake is back are on the validator's record (`exit.stake_return_time`, `exit.stake_returned`) and in `saicond q validatorregistry held-exits` | `validator exit has taken effect` (code 1110) |
 | Attested entity *(v0.10.0)* | your validator is a member of an entity that an attestor has attested; no more than **2** of an entity's validators hold `ACTIVE` seats | the validator stays `STATUS_BONDING` (bonded in consensus, no score, no rewards) until attested or until a seat frees |
 | Entity stake cap *(v0.10.0)* | the entity's validators together take at most 5% of the base the validator cap uses (floored by `entity_cap_floor`) | `entity aggregate stake cap reached` (code 1114); `validator takes no new stake while its entity standing is frozen` (code 1115) |
 | Gas *(v0.10.0)* | `create-validator` uses 203,389 and a delegation into an 8-member entity 202,600, both over the 200,000 default — send `--gas 600000` or `--gas auto --gas-adjustment 1.5` | `out of gas in location: ReadFlat` |
 | Fees | `--fees 0nscn` on the DevNet | — |
 | Validators per delegator *(v0.9.0)* | an account delegates to at most **3** validators; your own validator does not count | `delegator already holds the maximum number of validators` (code 1112) |
 | Minimum delegation *(v0.9.0)* | 100 SCN per delegation | `delegation below the minimum` (code 1113) |
+| Commission *(v0.12.0)* | your rate lies between the floor, **5%** (`min_commission_rate`), and the ceiling, **20%** (`max_commission_rate`), both set by governance; `commission-max-rate` is at most the ceiling too. `saicond q stakeengine commission-bounds` shows both | `cannot set validator commission to less than minimum rate of 0.050000000000000000` (x/staking; on `edit-validator`, `commission rate cannot be less than the min commission rate`); `commission rate 0.250000000000000000 is above the commission ceiling 0.200000000000000000` (code 1116); `commission max rate 0.250000000000000000 is above the commission ceiling 0.200000000000000000` (code 1117) |
 
-A version in brackets is the release that brought the rule; every rule in the table is in force on
-v0.11.0. Codes 1101–1104 (the caps and the floor) and 1112–1115 come from `x/stakeengine`; the
-lock-up's 1104 and 1106 from `x/validatorregistry`.
+A version in brackets is the release that brought the rule. The DevNet runs v0.11.x: every rule in
+the table is in force there except the v0.12.0 rows, which replace the plain Lock-up and Leaving rows
+and add the commission bounds when the network takes the `v0.12.0` upgrade; until then the DevNet
+runs with a 0% commission floor and no ceiling. At the upgrade a validator outside the bounds is
+moved inside them (its rate into the range, its max rate down to the ceiling), and a later
+governance change that narrows them does the same. A validator can never change its own max rate
+(x/staking allows no edit of it), so a max rate lowered by the upgrade or by a later cut of the
+ceiling stays lowered even if the ceiling is raised again; a floor raise can move a max rate up to
+the new rate, and a max change rate shrinks when it exceeded the new max rate. Codes 1101–1104 (the
+caps and the floor) and 1112–1117 come from `x/stakeengine`; the lock-up's 1104 and 1106, and the
+exit's 1108–1110, from `x/validatorregistry`.
 
 The current caps and headroom:
 
@@ -307,21 +310,19 @@ The current caps and headroom:
 curl -s https://api.saicon.world/saicon/chain/stakeengine/v1/caps | jq
 ```
 
-The 60-day lock-up matters for testing too: stake you bond into a validator stays there for 60
-days. Bond the minimum unless you mean it. Leaving a validator without the self-stake lock-up is
-planned for S11, as chain upgrade v0.12.0: an exit request takes effect at the next epoch boundary,
-and the validator's own stake returns 50 days after that, in one piece; delegators keep the 21-day
-unbonding. Until then the lock-up applies to every validator.
+A lock recorded before v0.12.0 runs to expiry. After the upgrade, new validators choose
+whether to lock their own stake. To leave, check `saicond q validatorregistry pending-exits`
+after filing the request and `saicond q validatorregistry held-exits` after it takes effect.
 
 ### The VRF key and the shadow draw *(v0.10.0)*
 
 From v0.10.0 the chain runs per-validator VRF randomness in **shadow mode** (`x/randomness`): each
 round, the entities in the pool submit a VRF output, the chain verifies it, chains a seed and
-publishes a draw of 22 entities (or the whole pool, if smaller). **The draw awards no seats and
-nothing reads it.** Not taking part costs nothing: no stake, status, Empirical Points, reward or
-ticket depends on it, and a round without enough submissions is recorded as skipped. Taking part
-is how an entity shows up in the evidence the network is collecting about the randomness, so the
-steps are here. Your validator must already be a member of an attested entity (above).
+publishes a draw of 22 entities (or the whole pool, if smaller). The published entity draw stays separate from seat
+selection. From v0.12.0, `x/selection` uses the round seed for its own lottery. If submissions
+fall short of quorum, the chain skips the draw and keeps the existing set subject to ejections.
+Check `saicond q selection latest-rotation` after the upgrade. To participate in the randomness
+round, your validator must already be a member of an attested entity.
 
 1. **Make a key.** It is a separate VRF key, neither the consensus key nor the operator key.
    ```bash
@@ -611,7 +612,7 @@ docker compose -f chain/docker-compose.testnet.yml -f chain/docker-compose.testn
 | `validator set is empty after InitGenesis` at start | the genesis is the one `init` wrote, not the network's. Replace it (§1), then reset the data from the failed start (next row) |
 | the same error **after** replacing the genesis | the failed first start left state in `data/`. `saicond comet unsafe-reset-all --home …` clears it (keeps your keys), then start again |
 | `set min gas price in app.toml or flag or env variable` | start with `--minimum-gas-prices 0nscn` |
-| `BeginBlocker failed error="validator does not exist"`, then `CONSENSUS FAILURE!!!`, on the first block after a state-sync restore *(on the v0.11.0 image, or the binary)* | the restored node's fast-node index lacks the staking module's entries (`saicond q staking params` shows `unbonding_time: 0s`), while the state and its app hash are correct. Set `iavl-disable-fastnode = true` in `app.toml` and start the node again: it executes the block and goes on ([RUN_A_NODE.md, common issues](RUN_A_NODE.md#common-issues), for Docker). The v0.11.1 image sets it itself when state sync is on. Seen on two of three restores of the DevNet's 634,000 snapshot on 28 November 2026 (UTC); fixed upstream in cosmos/iavl v1.2.8 |
+| `BeginBlocker failed error="validator does not exist"`, then `CONSENSUS FAILURE!!!`, on the first block after a state-sync restore *(on the v0.11.0 image, or the binary)* | the restored node's fast-node index lacks the staking module's entries (`saicond q staking params` shows `unbonding_time: 0s`), while the state and its app hash are correct. Set `iavl-disable-fastnode = true` in `app.toml` and start the node again: it executes the block and goes on ([RUN_A_NODE.md, common issues](RUN_A_NODE.md#common-issues), for Docker). The v0.11.1 image sets it itself when state sync is on. Seen on two of three restores of the DevNet's 634,000 snapshot on 28 November 2026 (UTC); the v0.12.0 candidate uses cosmos/iavl v1.2.8 for new restores |
 | `sh: curl: not found` inside the container | the image has no `curl`; use `saicond status`, or `wget -qO-` |
 | `no matching manifest for linux/arm64/v8` on `docker pull` | the image is built for `linux/amd64`: `export DOCKER_DEFAULT_PLATFORM=linux/amd64` to run it under emulation, or use the `linux_arm64` release binary (§2) |
 | `UPGRADE "<name>" NEEDED` and the node stops | a node started without Cosmovisor (`saicond start`, or the image without its entrypoint) reached an upgrade height: start it again on the release the upgrade names, or run it under Cosmovisor (§2) |

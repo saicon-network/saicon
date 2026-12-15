@@ -66,7 +66,7 @@ func TestHeldAutoCreateStaysBonding(t *testing.T) {
 	md := statusOf(t, f, addr)
 	require.Equal(t, types.Status_STATUS_BONDING, md.Status)
 	require.True(t, md.BondingStart.Equal(blockTime))
-	require.Equal(t, types.DefaultLockupDurationSeconds, md.LockupDurationSeconds)
+	require.Zero(t, md.LockupDurationSeconds)
 	require.Equal(t, []string{addr.String()}, gate.calls)
 }
 

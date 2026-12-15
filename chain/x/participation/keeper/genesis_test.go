@@ -186,3 +186,86 @@ func TestInitGenesisRefusesInvalidParams(t *testing.T) {
 	bad.Params.EpDecay = math.LegacyOneDec()
 	require.ErrorContains(t, initFixture(t).keeper.InitGenesis(f.ctx, bad), "ep_decay must be in [0,1)")
 }
+
+// The PS v2 state survives export and import: the block-quality counts and the
+// governance record of the epoch in progress, and a snapshot's breakdown,
+// where an absent signal stays absent (no input is not a signal of 0).
+func TestGenesisRoundTripCarriesPSv2(t *testing.T) {
+	const (
+		valA = "saicon1q85d869qu46e5ukwemwannkkh3xzhrrwm58ayr"
+		valB = "saicon1pyysjzgfpyysjzgfpyysjzgfpyysjzgfcen8fs"
+	)
+	d := func(s string) *math.LegacyDec {
+		v := math.LegacyMustNewDecFromStr(s)
+		return &v
+	}
+	snap := types.ParticipationScoreSnapshot{
+		ValidatorAddress:      valA,
+		EpochId:               4,
+		BlocksSigned:          100,
+		UptimeFraction:        math.LegacyOneDec(),
+		ComputedScore:         math.LegacyMustNewDecFromStr("0.794117647058823529"),
+		PsVersion:             types.PSVersion,
+		UptimeSignal:          d("100"),
+		BlockQualitySignal:    d("50"),
+		WeightUptime:          d("0.588235294117647059"),
+		WeightBlockQuality:    d("0.411764705882352941"),
+		WeightGovernance:      d("0"),
+		Ps:                    d("79.411764705882352941"),
+		BlocksProposed:        3,
+		ProposerTurnsExpected: d("6"),
+		ReenteredSet:          true,
+	}
+	in := types.GenesisState{
+		Params:              types.DefaultParams(),
+		Scores:              []types.ParticipationScoreSnapshot{snap},
+		EpochBlocksProposed: []types.EpochCount{{ValidatorAddress: valA, Count: 2}},
+		EpochProposerTurns: []types.ProposerTurns{
+			{ValidatorAddress: valA, Turns: math.LegacyMustNewDecFromStr("1.5")},
+			{ValidatorAddress: valB, Turns: math.LegacyMustNewDecFromStr("0.25")},
+		},
+		EpochFirstCommit:  []types.EpochCount{{ValidatorAddress: valB, Count: 41}},
+		EpochGovProposals: []uint64{3, 9},
+		GovVotes:          []types.GovVoteRecord{{ProposalId: 3, ValidatorAddress: valB}, {ProposalId: 9, ValidatorAddress: valA}},
+	}
+	require.NoError(t, in.Validate())
+
+	f := initFixture(t)
+	require.NoError(t, f.keeper.InitGenesis(f.ctx, in))
+	got, err := f.keeper.ExportGenesis(f.ctx)
+	require.NoError(t, err)
+	require.NoError(t, got.Validate())
+
+	require.Len(t, got.EpochBlocksProposed, 1)
+	require.Equal(t, uint64(2), got.EpochBlocksProposed[0].Count)
+	require.Len(t, got.EpochProposerTurns, 2)
+	turns := map[string]string{}
+	for _, tr := range got.EpochProposerTurns {
+		turns[tr.ValidatorAddress] = tr.Turns.String()
+	}
+	require.Contains(t, turns, got.EpochBlocksProposed[0].ValidatorAddress)
+	require.Equal(t, "1.500000000000000000", turns[got.EpochBlocksProposed[0].ValidatorAddress])
+	require.Equal(t, []uint64{3, 9}, got.EpochGovProposals)
+	require.Len(t, got.GovVotes, 2)
+	require.Len(t, got.EpochFirstCommit, 1)
+	require.Equal(t, uint64(41), got.EpochFirstCommit[0].Count)
+	require.Contains(t, turns, got.EpochFirstCommit[0].ValidatorAddress)
+	require.NotEqual(t, got.EpochBlocksProposed[0].ValidatorAddress, got.EpochFirstCommit[0].ValidatorAddress, "the first commit is valB's")
+
+	require.Len(t, got.Scores, 1)
+	s := got.Scores[0]
+	require.Equal(t, types.PSVersion, s.PsVersion)
+	require.Nil(t, s.GovernanceSignal, "an absent signal stays absent")
+	require.Equal(t, "50.000000000000000000", s.BlockQualitySignal.String())
+	require.Equal(t, "79.411764705882352941", s.Ps.String())
+	require.Equal(t, uint64(3), s.BlocksProposed)
+	require.Equal(t, "6.000000000000000000", s.ProposerTurnsExpected.String())
+	require.True(t, s.ReenteredSet)
+
+	// A second cycle changes nothing.
+	f2 := initFixture(t)
+	require.NoError(t, f2.keeper.InitGenesis(f2.ctx, *got))
+	again, err := f2.keeper.ExportGenesis(f2.ctx)
+	require.NoError(t, err)
+	require.Equal(t, got, again)
+}

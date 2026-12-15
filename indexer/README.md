@@ -1,4 +1,4 @@
-# SAiCoN indexer
+# SAICON indexer
 
 Serves in one request what the chain answers one validator at a time, and counts
 the one thing the chain cannot answer about itself: which validator proposed which
@@ -7,7 +7,7 @@ concentration measures — from inputs it stores and serves beside them.
 
 ## Why it exists
 
-The four SAiCoN modules expose participation, rewards, registry standing and
+The four SAICON modules expose participation, rewards, registry standing and
 compliance **per address**. There is no query for the whole set, so a scoreboard
 over 75 validators costs roughly 300 requests per refresh — against the node that
 is also signing blocks.
@@ -423,3 +423,72 @@ record. The localnet's second and third validators run no node, so they are jail
 liveness around height 110 and the set shrinks from three to one; the revoked
 `demo-third` and its charged seat are in the picture only for the epochs closed before
 that. The test follows the chain's own seat count either way.
+
+## Node observations
+
+`GET /v1/nodes` returns the last in-memory observation. Public reads do no
+upstream work. Polling runs every 20 seconds with a 12-second budget. A
+missing snapshot or one older than 45 seconds returns 503. A source failure
+sets `partial`. After a node disappears its alias and age in seconds remain
+for five minutes with `connected: false`. That means no current observation,
+not proof the node stopped.
+
+`INDEXER_NODE_SOURCES` defaults to `INDEXER_RPC_URL`. An explicit list replaces
+the default with up to eight comma-separated trusted private HTTP(S) RPC
+bases on the indexed chain. Use authenticated private transport and follow
+ADR-0015 when choosing observers. Each base must consistently identify one
+node. The collector reads only fixed paths, refuses redirects and never
+follows peer announcements. It reads `/status` for the observer, `/net_info`
+for connected peers and `/dump_consensus_state` for round heights. P2P IDs
+are deduplicated and replaced by process-scoped aliases. A peer can report
+an arbitrary round. It cannot change the confirmed tip.
+
+`tip` is the highest directly observed committed block. A tip timestamp
+over a minute from the collector clock sets `old`. The client compares
+only committed heights and uses the observer's own `catching_up` flag.
+A single observer cannot establish global sync. For peer-only rows, block
+height, sync and role are unknown. Add that node as a trusted direct source
+to obtain its own data.
+
+A direct source is trusted to bind its P2P identity to its local Ed25519
+consensus key. The collector checks the derived consensus address, compares
+the key to the primary RPC validator set at the observed tip, and joins the
+staking records from the primary REST endpoint at the same height for a link.
+`active: false` means outside that set. An omitted field means unknown.
+Conflicting identities suppress the role. Membership does not prove that the
+node signed a particular block.
+
+For a linked operator, `registry` distinguishes `active` from `bonding` in the
+SAICON validator registry at that height. A bonded consensus participant can
+still be waiting for registry activation. Unknown registry status never
+removes independently verified consensus membership.
+
+### Outbound reports from an isolated node
+
+Build `./cmd/node-monitor` for both roles. It runs without a database. Set
+`CHAIN_ID` and `INDEXER_RPC_URL` in each instance. Keep the local RPC private.
+
+* The reporter uses `REPORT_URL` with HTTPS and path `/v1/node-observation`.
+  Mount a dedicated 32-byte Ed25519 seed at `/run/monitor.seed` read-only.
+  Generate it on the reporting host and keep it there. Never reuse a chain
+  key or an SSH credential. The process needs local RPC reads, a CA bundle
+  and outbound HTTPS. It needs no Docker socket or published port. If using
+  the node container's network namespace, recreate the reporter after
+  replacing the node container so it joins the current namespace.
+* The collector runs without `REPORT_URL`. Configure `INDEXER_REST_URL`,
+  `REPORT_PUBLIC` (hex Ed25519 verification key), `REPORT_NODE` (expected
+  P2P identity) and `REPORT_CONSENSUS` (base64 public consensus key) from
+  trusted administrative observations. Keep the binding in a private file.
+  A key or identity change requires re-verification. Route only the two
+  observation paths to its internal HTTP port 8080.
+* The reporter signs the chain ID, time, committed height and timestamp,
+  catch-up flag and round height. Both identities are bound to the signature
+  without sending the identities in the payload. This authenticates the
+  reporting source, not a proof of consensus. Keep clocks synchronized.
+  The collector rejects stale samples and replays within its running session.
+  Both observers sample at seconds 00, 20 and 40 UTC. The collector starts
+  local reads immediately and allows five seconds for delivery of a signed
+  sample from the same UTC second. A different sample second cannot supply
+  the comparison. Actual differences at block boundaries remain visible.
+  If reports stop, a visible peer can
+  still have a round but loses its direct height and validator classification.

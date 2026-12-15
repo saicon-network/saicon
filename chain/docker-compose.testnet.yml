@@ -1,4 +1,4 @@
-# 3-validator SAiCoN testnet.
+# 3-validator SAICON testnet.
 #
 #   docker compose -f chain/docker-compose.testnet.yml up -d --build
 #

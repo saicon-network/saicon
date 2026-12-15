@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in the chain, the CLI, the faucet or the explorer behaves wrongly.
+description: Something in the chain, the CLI or the explorer behaves wrongly.
 title: ""
 labels: ["bug"]
 body:
@@ -17,7 +17,6 @@ body:
         - chain (consensus, modules, transactions)
         - saicond CLI
         - REST / RPC API
-        - faucet
         - explorer
         - documentation
     validations:

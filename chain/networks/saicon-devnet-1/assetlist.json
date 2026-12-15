@@ -3,7 +3,7 @@
   "chain_name": "saicondevnet",
   "assets": [
     {
-      "description": "The staking and participation token of SAiCoN.",
+      "description": "The staking and participation token of SAICON.",
       "denom_units": [
         {
           "denom": "nscn",
@@ -19,7 +19,7 @@
       ],
       "type_asset": "sdk.coin",
       "base": "nscn",
-      "name": "SAiCoN",
+      "name": "SAICON",
       "display": "SCN",
       "symbol": "SCN",
       "logo_URIs": {

@@ -77,6 +77,16 @@ func TestPrimaryMustBeActive(t *testing.T) {
 	f.stk.validators[string(j)] = v
 	_, err = f.k.Plan(f.ctx, acc(9), j, nscn(1000))
 	require.ErrorIs(t, err, types.ErrPrimaryNotEligible, "jailed in staking")
+
+	// ADR-0017: a validator with an exit on its record (pending, or effective
+	// while its own stake is held) is leaving and takes no routed stake.
+	l := f.addVal(3, 100, "0.9")
+	_, err = f.k.Plan(f.ctx, acc(9), l, nscn(1000))
+	require.NoError(t, err, "control")
+	f.reg.exits[string(l)] = true
+	_, err = f.k.Plan(f.ctx, acc(9), l, nscn(1000))
+	require.ErrorIs(t, err, types.ErrPrimaryNotEligible, "leaving")
+	require.ErrorContains(t, err, "staying in the set")
 }
 
 // Each exclusion alone makes an otherwise good candidate disappear.
@@ -91,9 +101,10 @@ func TestCandidateExclusions(t *testing.T) {
 			v.Jailed = true
 			f.stk.validators[string(c)] = v
 		},
-		"score below minimum": func(f *fixture, c sdk.ValAddress) { f.part.scores[string(c)] = math.LegacyMustNewDecFromStr("0.74") },
-		"no snapshot":         func(f *fixture, c sdk.ValAddress) { delete(f.part.scores, string(c)) },
-		"no room":             func(f *fixture, c sdk.ValAddress) { f.room(c, 0) },
+		"score below minimum":      func(f *fixture, c sdk.ValAddress) { f.part.scores[string(c)] = math.LegacyMustNewDecFromStr("0.74") },
+		"no snapshot":              func(f *fixture, c sdk.ValAddress) { delete(f.part.scores, string(c)) },
+		"no room":                  func(f *fixture, c sdk.ValAddress) { f.room(c, 0) },
+		"leaving (exit on record)": func(f *fixture, c sdk.ValAddress) { f.reg.exits[string(c)] = true },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {

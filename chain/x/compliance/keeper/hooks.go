@@ -59,7 +59,7 @@ func (k Keeper) Hooks() Hooks {
 // validator for burning nothing.
 //
 // The hook must never error or halt the chain: validators not present in the
-// SAiCoN registry are silently ignored.
+// SAICON registry are silently ignored.
 //
 // The one exception to "any positive burn is a double-sign" is the slash of a
 // coordinated-attack sanction: its handler marks the context, and the hook

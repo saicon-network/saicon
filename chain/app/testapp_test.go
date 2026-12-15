@@ -110,6 +110,43 @@ type testChain struct {
 
 	height int64
 	time   time.Time
+
+	// vote, when set, says how a validator appears in the commit the next
+	// block carries; nil signs for every validator lastCommit includes.
+	vote func(sdk.ConsAddress) voteShape
+
+	// comet replays every block's validator updates into CometBFT's own
+	// validator sets (cometset_test.go), and the commit each block carries is
+	// built from them: the set CometBFT held at the previous height, which is
+	// the set x/selection's mirror described when it was returned.
+	comet *cometSet
+}
+
+// voteShape is a validator's place in a block's commit.
+type voteShape int
+
+const (
+	voteSigned voteShape = iota // in the commit, signed
+	voteAbsent                  // in the commit, absent
+	voteOut                     // not in the commit at all (missing telemetry)
+)
+
+// shapeVotes sets how the genesis validators (0 = A, 1 = B, 2 = C) appear in
+// the commits from the next block on; a validator not listed signs. No
+// argument goes back to everyone signing. It shapes what x/participation
+// observes (PS v2 tests) and is applied to the commit the replay builds;
+// unlike cometSet.setOffline it is not checked against CometBFT's two-thirds
+// rule.
+func (c *testChain) shapeVotes(shapes map[int]voteShape) {
+	if len(shapes) == 0 {
+		c.vote = nil
+		return
+	}
+	byAddr := map[string]voteShape{}
+	for i, sh := range shapes {
+		byAddr[sdk.ConsAddress(c.consKeys[i].PubKey().Address()).String()] = sh
+	}
+	c.vote = func(a sdk.ConsAddress) voteShape { return byAddr[a.String()] }
 }
 
 func (c *testChain) govAddr() sdk.AccAddress { return authtypes.NewModuleAddress(govtypes.ModuleName) }
@@ -193,7 +230,7 @@ func newTestChainAtGenesis(t *testing.T, mutate ...func(cdc codec.Codec, gen map
 			Tokens:            scnInt(validatorSelfSCN),
 			DelegatorShares:   math.LegacyNewDecFromInt(scnInt(validatorSelfSCN)),
 			UnbondingTime:     time.Unix(0, 0).UTC(),
-			Commission:        stakingtypes.NewCommission(math.LegacyZeroDec(), math.LegacyOneDec(), math.LegacyOneDec()),
+			Commission:        stakingtypes.NewCommission(math.LegacyZeroDec(), testMaxCommission(), testMaxChangeCommission()),
 			MinSelfDelegation: math.OneInt(),
 		})
 		stGen.Delegations = append(stGen.Delegations, stakingtypes.NewDelegation(
@@ -284,14 +321,15 @@ func newTestChainAtGenesis(t *testing.T, mutate ...func(cdc codec.Codec, gen map
 
 	state, err := json.Marshal(gen)
 	require.NoError(t, err)
-	_, err = app.InitChain(&abci.RequestInitChain{
+	initRes, err := app.InitChain(&abci.RequestInitChain{
 		ChainId:         testChainID,
 		Time:            genesisTime,
-		InitialHeight:   1,
+		InitialHeight:   testInitialHeight,
 		ConsensusParams: simtestutil.DefaultConsensusParams,
 		AppStateBytes:   state,
 	})
 	require.NoError(t, err)
+	c.comet = newCometSet(t, initRes.Validators)
 
 	c.height, c.time = 0, genesisTime
 	return c
@@ -359,22 +397,121 @@ func (c *testChain) nextBlock(step time.Duration, txs ...[]byte) *abci.ResponseF
 
 // finalizeBlock is nextBlock with the block's misbehaviour list: CometBFT hands
 // it to the app as Misbehavior, and x/evidence reads it in BeginBlock.
+//
+// The block carries a commit as CometBFT's does (lastCommit), so x/participation
+// observes uptime rather than missing telemetry (PS v2 grace scores a second
+// epoch without telemetry 0), and the proposer rotates over the signers, which
+// for equal powers is CometBFT's own round-robin. Without signers (the bare
+// harness, below) the proposer is validator A, as it always was.
 func (c *testChain) finalizeBlock(step time.Duration, misbehavior []abci.Misbehavior, txs ...[]byte) *abci.ResponseFinalizeBlock {
 	c.t.Helper()
+	commit, proposer := c.lastCommit()
 	c.height++
 	c.time = c.time.Add(step)
+	if proposer == nil {
+		proposer = c.consKeys[0].PubKey().Address()
+	}
 	res, err := c.app.FinalizeBlock(&abci.RequestFinalizeBlock{
-		Height:      c.height,
-		Time:        c.time,
-		Txs:         txs,
-		Misbehavior: misbehavior,
-		// the proposer is validator A
-		ProposerAddress: c.consKeys[0].PubKey().Address(),
+		Height:            c.height,
+		Time:              c.time,
+		Txs:               txs,
+		Misbehavior:       misbehavior,
+		DecidedLastCommit: commit,
+		ProposerAddress:   proposer,
 	})
 	require.NoError(c.t, err)
 	_, err = c.app.Commit()
 	require.NoError(c.t, err)
+	if c.comet != nil {
+		c.comet.endBlock(c, commit, res)
+	}
 	return res
+}
+
+// lastCommit is the commit the next block carries, and that block's proposer:
+// the signer whose turn it is in a rotation by height. Before the first block
+// is committed there is no committed set: no commit, no proposer.
+//
+// On a chain newTestChain built, the replay (c.comet) gives the validators:
+// the set CometBFT held at the last committed height, which x/selection's
+// mirror described when its updates were returned, so the commit follows the
+// selection layer's seats and powers, not x/staking's bonded set
+// (cometSet.lastCommit). A chain a test builds by hand around another app (an
+// import) has no replay; its commit lists x/staking's bonded validators, whose
+// set x/selection's stock mode hands CometBFT after an import.
+//
+// Either way a validator is in the commit only if x/slashing has a signing
+// info for it, all signing unless shapeVotes (or the replay's setOffline) says
+// otherwise. The signing-info condition is the harness's, not the chain's: a
+// real chain creates the signing info when a validator bonds, but the harness
+// writes x/staking directly, so its genesis validators have none unless
+// withDoubleSignReady writes them, and x/slashing's BeginBlock refuses a vote
+// from a validator it has no signing info for. The bare harness therefore
+// carries an empty commit, and its validators have missing telemetry; a test
+// that needs observed uptime takes withDoubleSignReady.
+func (c *testChain) lastCommit() (abci.CommitInfo, []byte) {
+	c.t.Helper()
+	if c.height == 0 {
+		return abci.CommitInfo{}, nil
+	}
+	if c.comet != nil {
+		return c.comet.lastCommit(c, c.height+1)
+	}
+	ctx := c.ctx()
+	pr := c.app.StakingKeeper.PowerReduction(ctx)
+	var b commitBuilder
+	require.NoError(c.t, c.app.StakingKeeper.IterateBondedValidatorsByPower(ctx, func(_ int64, v stakingtypes.ValidatorI) bool {
+		addr, err := v.GetConsAddr()
+		require.NoError(c.t, err)
+		if c.app.SlashingKeeper.HasValidatorSigningInfo(ctx, addr) {
+			b.add(addr, v.GetConsensusPower(pr), c.shapeOf(addr))
+		}
+		return false
+	}))
+	return b.result(c.height)
+}
+
+// shapeOf is how shapeVotes places a validator in the next commit.
+func (c *testChain) shapeOf(addr sdk.ConsAddress) voteShape {
+	if c.vote == nil {
+		return voteSigned
+	}
+	return c.vote(addr)
+}
+
+// commitBuilder collects a commit's votes and its signers.
+type commitBuilder struct {
+	votes   []abci.VoteInfo
+	signers [][]byte
+}
+
+// add places one validator in the commit as its shape says.
+func (b *commitBuilder) add(addr []byte, power int64, shape voteShape) {
+	flag := cmtproto.BlockIDFlagCommit
+	switch shape {
+	case voteOut:
+		return
+	case voteAbsent:
+		flag = cmtproto.BlockIDFlagAbsent
+	default:
+		b.signers = append(b.signers, addr)
+	}
+	b.votes = append(b.votes, abci.VoteInfo{
+		Validator:   abci.Validator{Address: addr, Power: power},
+		BlockIdFlag: flag,
+	})
+}
+
+// result is the commit, and the proposer of the block after last: the signer
+// whose turn it is by height (nil without signers).
+func (b *commitBuilder) result(last int64) (abci.CommitInfo, []byte) {
+	if len(b.votes) == 0 {
+		return abci.CommitInfo{Round: 0}, nil
+	}
+	if len(b.signers) == 0 {
+		return abci.CommitInfo{Round: 0, Votes: b.votes}, nil
+	}
+	return abci.CommitInfo{Round: 0, Votes: b.votes}, b.signers[int(last)%len(b.signers)]
 }
 
 // ctx is a context over the committed state, one block ahead, for the tests
@@ -453,12 +590,22 @@ func (c *testChain) createFourthValidator(ctx sdk.Context, selfBondSCN int64) er
 		newConsKey("fourth").PubKey(),
 		scnCoin(selfBondSCN),
 		stakingtypes.Description{Moniker: "D"},
-		stakingtypes.NewCommissionRates(math.LegacyZeroDec(), math.LegacyOneDec(), math.LegacyOneDec()),
+		stakingtypes.NewCommissionRates(math.LegacyZeroDec(), testMaxCommission(), testMaxChangeCommission()),
 		math.OneInt(),
 	)
 	require.NoError(c.t, err)
 	return c.deliverViaRouter(ctx, msg)
 }
+
+// testMaxCommission is the harness validators' max rate: the default commission
+// ceiling (S11), the highest a validator may declare. Their rate is 0, which the
+// harness's floor (x/staking's default, 0) allows, so rewards split as before.
+// A test that runs the v0.12.0 upgrade handler moves them to the 5% floor, and
+// from then on 5% of each reward is commission
+// (TestUpgradeV0120OnAV0111OneValidatorChain).
+func testMaxCommission() math.LegacyDec { return stakeenginetypes.DefaultMaxCommissionRate() }
+
+func testMaxChangeCommission() math.LegacyDec { return math.LegacyNewDecWithPrec(1, 2) }
 
 func (c *testChain) tokens(ctx sdk.Context, v sdk.ValAddress) math.Int {
 	val, err := c.app.StakingKeeper.GetValidator(ctx, v)
@@ -483,4 +630,57 @@ func TestHarnessBootsTheRealApp(t *testing.T) {
 	h, err := c.app.StakeengineKeeper.Headroom(ctx)
 	require.NoError(t, err)
 	require.True(t, h.IsPositive(), "headroom %s", h)
+}
+
+// What x/participation sees depends on the harness's commits. The bare
+// harness carries an empty commit: every validator has missing telemetry, so
+// epoch 1 is a grace and every later one scores PS 0, with EP held at
+// genesis's 1. withDoubleSignReady gives real commits: PS 100 every epoch, and
+// EP earned once per closed epoch. A test whose assertion depends on PS, WARP
+// or EP accrual takes the second.
+func TestHarnessCommitsDecideWhatParticipationSees(t *testing.T) {
+	for _, ready := range []bool{false, true} {
+		opts := []func(codec.Codec, map[string]json.RawMessage){withFastRounds()}
+		if ready {
+			opts = append(opts, withDoubleSignReady())
+		}
+		c := newTestChain(t, opts...)
+		for c.height < 20 {
+			c.nextBlock(time.Second)
+		}
+		ctx := c.ctx()
+		pk := c.app.ParticipationKeeper
+		for i, v := range c.vals {
+			for e := uint64(1); e <= 4; e++ {
+				s, found, err := pk.GetSnapshot(ctx, e, v.val)
+				require.NoError(t, err)
+				require.True(t, found, "ready %t validator %d epoch %d", ready, i, e)
+				switch {
+				case ready:
+					signed := uint64(5)
+					if e == 1 {
+						signed = 4 // block 1 carries no commit
+					}
+					require.Equal(t, signed, s.BlocksSigned, "validator %d epoch %d", i, e)
+					require.Zero(t, s.BlocksMissed)
+					require.Equal(t, "100.000000000000000000", s.Ps.String(), "validator %d epoch %d", i, e)
+				case e == 1:
+					require.True(t, s.TelemetryGrace, "validator %d", i)
+					require.Nil(t, s.Ps)
+				default:
+					require.True(t, s.TelemetryMissing)
+					require.False(t, s.TelemetryGrace)
+					require.Equal(t, "0.000000000000000000", s.Ps.String(), "validator %d epoch %d", i, e)
+				}
+			}
+			ep, found, err := pk.GetEP(ctx, v.val)
+			require.NoError(t, err)
+			require.True(t, found)
+			want := int64(1)
+			if ready {
+				want = 5
+			}
+			require.Equal(t, want, ep.AccumulatedEp.Int64(), "ready %t validator %d EP", ready, i)
+		}
+	}
 }

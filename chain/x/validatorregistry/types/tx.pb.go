@@ -36,8 +36,9 @@ const _ = proto.GoGoProtoPackageIsVersion3 // please upgrade the proto package
 type MsgRegisterValidator struct {
 	// creator is the account onboarding as a validator (signer).
 	Creator string `protobuf:"bytes,1,opt,name=creator,proto3" json:"creator,omitempty"`
-	// lockup_duration_seconds is the requested lock-up period. If <= 0, the
-	// module default (60 days) is applied.
+	// lockup_duration_seconds is an optional, voluntary self-stake lock-up. Zero
+	// means no lock-up; a positive value (at most ten years) locks the operator's
+	// own stake for that long from the validator's creation. Negative is refused.
 	LockupDurationSeconds int64 `protobuf:"varint,2,opt,name=lockup_duration_seconds,json=lockupDurationSeconds,proto3" json:"lockup_duration_seconds,omitempty"`
 }
 
@@ -229,11 +230,116 @@ func (m *MsgUpdateParamsResponse) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_MsgUpdateParamsResponse proto.InternalMessageInfo
 
+// MsgRequestExit asks for the signer's validator to leave at the next safe
+// epoch boundary. The validator operator identity is derived from the operator
+// account bytes, as in MsgRegisterValidator.
+type MsgRequestExit struct {
+	// operator is the validator's operator account (signer).
+	Operator string `protobuf:"bytes,1,opt,name=operator,proto3" json:"operator,omitempty"`
+}
+
+func (m *MsgRequestExit) Reset()         { *m = MsgRequestExit{} }
+func (m *MsgRequestExit) String() string { return proto.CompactTextString(m) }
+func (*MsgRequestExit) ProtoMessage()    {}
+func (*MsgRequestExit) Descriptor() ([]byte, []int) {
+	return fileDescriptor_52647112c8e4f232, []int{4}
+}
+func (m *MsgRequestExit) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgRequestExit) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgRequestExit.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgRequestExit) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgRequestExit.Merge(m, src)
+}
+func (m *MsgRequestExit) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgRequestExit) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgRequestExit.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgRequestExit proto.InternalMessageInfo
+
+func (m *MsgRequestExit) GetOperator() string {
+	if m != nil {
+		return m.Operator
+	}
+	return ""
+}
+
+// MsgRequestExitResponse returns the validator and the height of the request.
+type MsgRequestExitResponse struct {
+	// validator_address is the bech32 address recorded in the registry.
+	ValidatorAddress string `protobuf:"bytes,1,opt,name=validator_address,json=validatorAddress,proto3" json:"validator_address,omitempty"`
+	// requested_height is the block in which the request was accepted.
+	RequestedHeight int64 `protobuf:"varint,2,opt,name=requested_height,json=requestedHeight,proto3" json:"requested_height,omitempty"`
+}
+
+func (m *MsgRequestExitResponse) Reset()         { *m = MsgRequestExitResponse{} }
+func (m *MsgRequestExitResponse) String() string { return proto.CompactTextString(m) }
+func (*MsgRequestExitResponse) ProtoMessage()    {}
+func (*MsgRequestExitResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_52647112c8e4f232, []int{5}
+}
+func (m *MsgRequestExitResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgRequestExitResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgRequestExitResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgRequestExitResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgRequestExitResponse.Merge(m, src)
+}
+func (m *MsgRequestExitResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgRequestExitResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgRequestExitResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgRequestExitResponse proto.InternalMessageInfo
+
+func (m *MsgRequestExitResponse) GetValidatorAddress() string {
+	if m != nil {
+		return m.ValidatorAddress
+	}
+	return ""
+}
+
+func (m *MsgRequestExitResponse) GetRequestedHeight() int64 {
+	if m != nil {
+		return m.RequestedHeight
+	}
+	return 0
+}
+
 func init() {
 	proto.RegisterType((*MsgRegisterValidator)(nil), "chain.validatorregistry.v1.MsgRegisterValidator")
 	proto.RegisterType((*MsgRegisterValidatorResponse)(nil), "chain.validatorregistry.v1.MsgRegisterValidatorResponse")
 	proto.RegisterType((*MsgUpdateParams)(nil), "chain.validatorregistry.v1.MsgUpdateParams")
 	proto.RegisterType((*MsgUpdateParamsResponse)(nil), "chain.validatorregistry.v1.MsgUpdateParamsResponse")
+	proto.RegisterType((*MsgRequestExit)(nil), "chain.validatorregistry.v1.MsgRequestExit")
+	proto.RegisterType((*MsgRequestExitResponse)(nil), "chain.validatorregistry.v1.MsgRequestExitResponse")
 }
 
 func init() {
@@ -241,38 +347,44 @@ func init() {
 }
 
 var fileDescriptor_52647112c8e4f232 = []byte{
-	// 496 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x94, 0x53, 0x41, 0x6b, 0x13, 0x41,
-	0x14, 0xce, 0x58, 0xac, 0x64, 0x14, 0x34, 0x4b, 0x24, 0xe9, 0x22, 0x6b, 0x59, 0x0f, 0xd6, 0x94,
-	0xee, 0xda, 0x14, 0x8a, 0x14, 0x41, 0x0d, 0x7a, 0x92, 0x80, 0x6c, 0xd1, 0x43, 0x2f, 0x61, 0xba,
-	0x3b, 0x4c, 0x86, 0x76, 0x77, 0x96, 0x79, 0x93, 0xd8, 0x9c, 0x14, 0x8f, 0x9e, 0xfc, 0x19, 0x1e,
-	0x73, 0xf0, 0x1f, 0x78, 0xe9, 0x49, 0x8a, 0x27, 0x4f, 0x22, 0xc9, 0x21, 0x3f, 0x43, 0xd9, 0x9d,
-	0xd9, 0xd4, 0x36, 0x69, 0x4a, 0x2f, 0xcb, 0xcc, 0xfb, 0xbe, 0xf7, 0xbd, 0xf7, 0xbe, 0x37, 0x8b,
-	0x1f, 0x84, 0x5d, 0xc2, 0x13, 0xbf, 0x4f, 0x0e, 0x79, 0x44, 0x94, 0x90, 0x92, 0x32, 0x0e, 0x4a,
-	0x0e, 0xfc, 0xfe, 0xa6, 0xaf, 0x8e, 0xbc, 0x54, 0x0a, 0x25, 0x2c, 0x3b, 0x27, 0x79, 0x33, 0x24,
-	0xaf, 0xbf, 0x69, 0x57, 0x48, 0xcc, 0x13, 0xe1, 0xe7, 0x5f, 0x4d, 0xb7, 0x1f, 0x2e, 0xd0, 0x4c,
-	0x89, 0x24, 0x31, 0x18, 0x62, 0x2d, 0x14, 0x10, 0x0b, 0xf0, 0x63, 0x60, 0x19, 0x16, 0x03, 0x33,
-	0xc0, 0x8a, 0x06, 0x3a, 0xf9, 0xcd, 0xd7, 0x17, 0x03, 0x55, 0x99, 0x60, 0x42, 0xc7, 0xb3, 0x93,
-	0x8e, 0xba, 0xdf, 0x11, 0xae, 0xb6, 0x81, 0x05, 0x79, 0x25, 0x2a, 0xdf, 0x15, 0xa5, 0xad, 0x26,
-	0xbe, 0x11, 0x4a, 0x9a, 0x1d, 0xeb, 0x68, 0x15, 0xad, 0x95, 0x5b, 0xf5, 0x9f, 0xdf, 0x36, 0xaa,
-	0x46, 0xf1, 0x45, 0x14, 0x49, 0x0a, 0xb0, 0xab, 0x24, 0x4f, 0x58, 0x50, 0x10, 0xad, 0x6d, 0x5c,
-	0x3b, 0x14, 0xe1, 0x41, 0x2f, 0xed, 0x44, 0x3d, 0x49, 0x14, 0x17, 0x49, 0x07, 0x68, 0x28, 0x92,
-	0x08, 0xea, 0xd7, 0x56, 0xd1, 0xda, 0x52, 0x70, 0x57, 0xc3, 0x2f, 0x0d, 0xba, 0xab, 0xc1, 0x9d,
-	0x67, 0x9f, 0x26, 0xc3, 0x46, 0xa1, 0xf2, 0x79, 0x32, 0x6c, 0x78, 0xda, 0x88, 0xa3, 0x39, 0x56,
-	0xcc, 0x6b, 0xd6, 0x7d, 0x8d, 0xef, 0xcd, 0x8b, 0x07, 0x14, 0x52, 0x91, 0x00, 0xb5, 0xd6, 0x71,
-	0x65, 0xaa, 0xd4, 0x21, 0xba, 0x79, 0x3d, 0x56, 0x70, 0x67, 0x0a, 0x98, 0xa1, 0xdc, 0x1f, 0x08,
-	0xdf, 0x6e, 0x03, 0x7b, 0x9b, 0x46, 0x44, 0xd1, 0x37, 0xb9, 0xed, 0xd6, 0x36, 0x2e, 0x93, 0x9e,
-	0xea, 0x0a, 0xc9, 0xd5, 0xe0, 0x52, 0x3f, 0x4e, 0xa9, 0xd6, 0x2b, 0xbc, 0xac, 0x17, 0x97, 0x1b,
-	0x70, 0xb3, 0xe9, 0x7a, 0x17, 0xbf, 0x08, 0x4f, 0xd7, 0x6a, 0x95, 0x8f, 0x7f, 0xdf, 0x2f, 0x7d,
-	0x9d, 0x0c, 0x1b, 0x28, 0x30, 0xc9, 0x3b, 0x4f, 0x33, 0x83, 0x4e, 0x65, 0x33, 0x8b, 0x1e, 0x2d,
-	0xb4, 0xe8, 0xff, 0xe6, 0xdd, 0x15, 0x5c, 0x3b, 0x17, 0x2a, 0x8c, 0x69, 0xfe, 0x45, 0x78, 0xa9,
-	0x0d, 0xcc, 0x4a, 0xf1, 0xad, 0x33, 0xf3, 0xae, 0x2f, 0xea, 0xf3, 0x9c, 0x98, 0xbd, 0x75, 0x05,
-	0xf2, 0x74, 0x25, 0x1f, 0x70, 0x65, 0xf6, 0xd1, 0x3d, 0xbe, 0x44, 0x69, 0x26, 0xc3, 0x7e, 0x72,
-	0xd5, 0x8c, 0xa2, 0x01, 0xfb, 0xfa, 0xc7, 0xcc, 0xe2, 0xd6, 0xde, 0xf1, 0xc8, 0x41, 0x27, 0x23,
-	0x07, 0xfd, 0x19, 0x39, 0xe8, 0xcb, 0xd8, 0x29, 0x9d, 0x8c, 0x9d, 0xd2, 0xaf, 0xb1, 0x53, 0xda,
-	0x7b, 0xce, 0xb8, 0xea, 0xf6, 0xf6, 0xbd, 0x50, 0xc4, 0x3e, 0x10, 0x1e, 0x8a, 0x64, 0x23, 0xa1,
-	0xea, 0xbd, 0x90, 0x07, 0xe6, 0xea, 0x5f, 0xbc, 0x02, 0x35, 0x48, 0x29, 0xec, 0x2f, 0xe7, 0xff,
-	0xd8, 0xd6, 0xbf, 0x00, 0x00, 0x00, 0xff, 0xff, 0xf4, 0x41, 0x0d, 0xf3, 0x2c, 0x04, 0x00, 0x00,
+	// 580 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x9c, 0x54, 0x4f, 0x6b, 0x13, 0x4f,
+	0x18, 0xce, 0xb4, 0xfc, 0xfa, 0x33, 0x53, 0xb1, 0xcd, 0x12, 0x4d, 0xba, 0xc8, 0x5a, 0xd6, 0x83,
+	0x69, 0x4a, 0x77, 0x6d, 0x2a, 0x45, 0x82, 0xa0, 0x06, 0x0b, 0x82, 0x04, 0x64, 0x8b, 0x1e, 0x7a,
+	0x09, 0xd3, 0xdd, 0x61, 0x32, 0xb4, 0xbb, 0xb3, 0xce, 0x4c, 0x62, 0x72, 0x52, 0x7a, 0xf4, 0xe4,
+	0xc7, 0xf0, 0x98, 0x83, 0xdf, 0xc0, 0x4b, 0x4f, 0x52, 0x3c, 0x79, 0x12, 0x49, 0x0e, 0xb9, 0xf9,
+	0x19, 0x64, 0x77, 0x36, 0xdb, 0x3f, 0x49, 0x93, 0xd6, 0x4b, 0x98, 0xf7, 0x7d, 0x9e, 0x79, 0xde,
+	0x77, 0x9e, 0xf7, 0xcd, 0xc2, 0xfb, 0x6e, 0x13, 0xd1, 0xc0, 0x6e, 0xa3, 0x43, 0xea, 0x21, 0xc9,
+	0x38, 0xc7, 0x84, 0x0a, 0xc9, 0xbb, 0x76, 0x7b, 0xd3, 0x96, 0x1d, 0x2b, 0xe4, 0x4c, 0x32, 0x4d,
+	0x8f, 0x49, 0xd6, 0x18, 0xc9, 0x6a, 0x6f, 0xea, 0x39, 0xe4, 0xd3, 0x80, 0xd9, 0xf1, 0xaf, 0xa2,
+	0xeb, 0x0f, 0xa6, 0x68, 0x86, 0x88, 0x23, 0x5f, 0x24, 0xc4, 0x82, 0xcb, 0x84, 0xcf, 0x84, 0xed,
+	0x0b, 0x12, 0x61, 0xbe, 0x20, 0x09, 0xb0, 0xa2, 0x80, 0x46, 0x1c, 0xd9, 0x2a, 0x48, 0xa0, 0x3c,
+	0x61, 0x84, 0xa9, 0x7c, 0x74, 0x52, 0x59, 0xf3, 0x1b, 0x80, 0xf9, 0xba, 0x20, 0x4e, 0x5c, 0x09,
+	0xf3, 0xb7, 0xa3, 0xd2, 0x5a, 0x05, 0xfe, 0xef, 0x72, 0x1c, 0x1d, 0x8b, 0x60, 0x15, 0x94, 0xb2,
+	0xb5, 0xe2, 0x8f, 0xaf, 0x1b, 0xf9, 0x44, 0xf1, 0xb9, 0xe7, 0x71, 0x2c, 0xc4, 0xae, 0xe4, 0x34,
+	0x20, 0xce, 0x88, 0xa8, 0x6d, 0xc3, 0xc2, 0x21, 0x73, 0x0f, 0x5a, 0x61, 0xc3, 0x6b, 0x71, 0x24,
+	0x29, 0x0b, 0x1a, 0x02, 0xbb, 0x2c, 0xf0, 0x44, 0x71, 0x6e, 0x15, 0x94, 0xe6, 0x9d, 0xdb, 0x0a,
+	0x7e, 0x91, 0xa0, 0xbb, 0x0a, 0xac, 0x3e, 0x3d, 0x1a, 0xf6, 0xca, 0x23, 0x95, 0x4f, 0xc3, 0x5e,
+	0xd9, 0x52, 0x46, 0x74, 0x26, 0x58, 0x31, 0xa9, 0x59, 0xf3, 0x15, 0xbc, 0x3b, 0x29, 0xef, 0x60,
+	0x11, 0xb2, 0x40, 0x60, 0x6d, 0x1d, 0xe6, 0x52, 0xa5, 0x06, 0x52, 0xcd, 0xab, 0x67, 0x39, 0xcb,
+	0x29, 0x90, 0x3c, 0xca, 0xfc, 0x0e, 0xe0, 0x52, 0x5d, 0x90, 0x37, 0xa1, 0x87, 0x24, 0x7e, 0x1d,
+	0xdb, 0xae, 0x6d, 0xc3, 0x2c, 0x6a, 0xc9, 0x26, 0xe3, 0x54, 0x76, 0x67, 0xfa, 0x71, 0x4a, 0xd5,
+	0x76, 0xe0, 0x82, 0x1a, 0x5c, 0x6c, 0xc0, 0x62, 0xc5, 0xb4, 0x2e, 0xdf, 0x08, 0x4b, 0xd5, 0xaa,
+	0x65, 0x8f, 0x7f, 0xdd, 0xcb, 0x7c, 0x19, 0xf6, 0xca, 0xc0, 0x49, 0x2e, 0x57, 0x9f, 0x44, 0x06,
+	0x9d, 0xca, 0x46, 0x16, 0xad, 0x4d, 0xb5, 0xe8, 0x6c, 0xf3, 0xe6, 0x0a, 0x2c, 0x5c, 0x48, 0x8d,
+	0x8c, 0x31, 0x8f, 0x00, 0xbc, 0x15, 0x3b, 0xf7, 0xae, 0x85, 0x85, 0xdc, 0xe9, 0x50, 0xa9, 0x3d,
+	0x82, 0x37, 0x58, 0x88, 0xf9, 0x95, 0x26, 0x9f, 0x32, 0xab, 0xd5, 0xa8, 0xc3, 0x34, 0x8c, 0x1a,
+	0x2c, 0xcd, 0x98, 0x61, 0x5a, 0xd1, 0x0c, 0xe1, 0x9d, 0xf3, 0x99, 0x7f, 0x9a, 0x9b, 0xb6, 0x06,
+	0x97, 0xb9, 0xd2, 0xc0, 0x5e, 0xa3, 0x89, 0x29, 0x69, 0xca, 0x64, 0xed, 0x96, 0xd2, 0xfc, 0xcb,
+	0x38, 0x5d, 0xf9, 0x33, 0x07, 0xe7, 0xeb, 0x82, 0x68, 0x21, 0xbc, 0x79, 0x6e, 0xcc, 0xeb, 0xd3,
+	0xc6, 0x73, 0xc1, 0x43, 0x7d, 0xeb, 0x1a, 0xe4, 0xf4, 0x45, 0x1f, 0x60, 0x6e, 0xfc, 0xbf, 0xf6,
+	0x70, 0x86, 0xd2, 0xd8, 0x0d, 0xfd, 0xf1, 0x75, 0x6f, 0xa4, 0x0d, 0xf8, 0x70, 0xf1, 0xec, 0xb4,
+	0xcb, 0x33, 0x85, 0x52, 0xae, 0x5e, 0xb9, 0x3a, 0x77, 0x54, 0x4e, 0xff, 0xef, 0x63, 0xb4, 0xc8,
+	0xb5, 0xbd, 0xe3, 0xbe, 0x01, 0x4e, 0xfa, 0x06, 0xf8, 0xdd, 0x37, 0xc0, 0xe7, 0x81, 0x91, 0x39,
+	0x19, 0x18, 0x99, 0x9f, 0x03, 0x23, 0xb3, 0xf7, 0x8c, 0x50, 0xd9, 0x6c, 0xed, 0x5b, 0x2e, 0xf3,
+	0x6d, 0x81, 0xa8, 0xcb, 0x82, 0x8d, 0x00, 0xcb, 0xf7, 0x8c, 0x1f, 0x24, 0xa1, 0x7d, 0xf9, 0x1e,
+	0xc9, 0x6e, 0x88, 0xc5, 0xfe, 0x42, 0xfc, 0x25, 0xdb, 0xfa, 0x3b, 0x00, 0xcd, 0x99, 0x19, 0xeb,
+	0x92, 0x05, 0x00, 0x00,
 }
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -290,9 +402,14 @@ type MsgClient interface {
 	// UpdateParams defines a (governance) operation for updating the module
 	// parameters. The authority defaults to the x/gov module account.
 	UpdateParams(ctx context.Context, in *MsgUpdateParams, opts ...grpc.CallOption) (*MsgUpdateParamsResponse, error)
-	// RegisterValidator onboards a validator into the SAiCoN registry, creating
+	// RegisterValidator onboards a validator into the SAICON registry, creating
 	// ValidatorMetadata in STATUS_BONDING with the lock-up timer started.
 	RegisterValidator(ctx context.Context, in *MsgRegisterValidator, opts ...grpc.CallOption) (*MsgRegisterValidatorResponse, error)
+	// RequestExit asks for the signer's validator to leave the validator set. The
+	// exit takes effect in the first block after the next safe participation epoch
+	// boundary (T0), where the chain undelegates the operator's whole own stake. It
+	// cannot be withdrawn.
+	RequestExit(ctx context.Context, in *MsgRequestExit, opts ...grpc.CallOption) (*MsgRequestExitResponse, error)
 }
 
 type msgClient struct {
@@ -321,14 +438,28 @@ func (c *msgClient) RegisterValidator(ctx context.Context, in *MsgRegisterValida
 	return out, nil
 }
 
+func (c *msgClient) RequestExit(ctx context.Context, in *MsgRequestExit, opts ...grpc.CallOption) (*MsgRequestExitResponse, error) {
+	out := new(MsgRequestExitResponse)
+	err := c.cc.Invoke(ctx, "/chain.validatorregistry.v1.Msg/RequestExit", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MsgServer is the server API for Msg service.
 type MsgServer interface {
 	// UpdateParams defines a (governance) operation for updating the module
 	// parameters. The authority defaults to the x/gov module account.
 	UpdateParams(context.Context, *MsgUpdateParams) (*MsgUpdateParamsResponse, error)
-	// RegisterValidator onboards a validator into the SAiCoN registry, creating
+	// RegisterValidator onboards a validator into the SAICON registry, creating
 	// ValidatorMetadata in STATUS_BONDING with the lock-up timer started.
 	RegisterValidator(context.Context, *MsgRegisterValidator) (*MsgRegisterValidatorResponse, error)
+	// RequestExit asks for the signer's validator to leave the validator set. The
+	// exit takes effect in the first block after the next safe participation epoch
+	// boundary (T0), where the chain undelegates the operator's whole own stake. It
+	// cannot be withdrawn.
+	RequestExit(context.Context, *MsgRequestExit) (*MsgRequestExitResponse, error)
 }
 
 // UnimplementedMsgServer can be embedded to have forward compatible implementations.
@@ -340,6 +471,9 @@ func (*UnimplementedMsgServer) UpdateParams(ctx context.Context, req *MsgUpdateP
 }
 func (*UnimplementedMsgServer) RegisterValidator(ctx context.Context, req *MsgRegisterValidator) (*MsgRegisterValidatorResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RegisterValidator not implemented")
+}
+func (*UnimplementedMsgServer) RequestExit(ctx context.Context, req *MsgRequestExit) (*MsgRequestExitResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RequestExit not implemented")
 }
 
 func RegisterMsgServer(s grpc1.Server, srv MsgServer) {
@@ -382,6 +516,24 @@ func _Msg_RegisterValidator_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Msg_RequestExit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgRequestExit)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).RequestExit(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/chain.validatorregistry.v1.Msg/RequestExit",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).RequestExit(ctx, req.(*MsgRequestExit))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 var Msg_serviceDesc = _Msg_serviceDesc
 var _Msg_serviceDesc = grpc.ServiceDesc{
 	ServiceName: "chain.validatorregistry.v1.Msg",
@@ -394,6 +546,10 @@ var _Msg_serviceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RegisterValidator",
 			Handler:    _Msg_RegisterValidator_Handler,
+		},
+		{
+			MethodName: "RequestExit",
+			Handler:    _Msg_RequestExit_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
@@ -528,6 +684,71 @@ func (m *MsgUpdateParamsResponse) MarshalToSizedBuffer(dAtA []byte) (int, error)
 	return len(dAtA) - i, nil
 }
 
+func (m *MsgRequestExit) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgRequestExit) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgRequestExit) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Operator) > 0 {
+		i -= len(m.Operator)
+		copy(dAtA[i:], m.Operator)
+		i = encodeVarintTx(dAtA, i, uint64(len(m.Operator)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *MsgRequestExitResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgRequestExitResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgRequestExitResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.RequestedHeight != 0 {
+		i = encodeVarintTx(dAtA, i, uint64(m.RequestedHeight))
+		i--
+		dAtA[i] = 0x10
+	}
+	if len(m.ValidatorAddress) > 0 {
+		i -= len(m.ValidatorAddress)
+		copy(dAtA[i:], m.ValidatorAddress)
+		i = encodeVarintTx(dAtA, i, uint64(len(m.ValidatorAddress)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func encodeVarintTx(dAtA []byte, offset int, v uint64) int {
 	offset -= sovTx(v)
 	base := offset
@@ -589,6 +810,35 @@ func (m *MsgUpdateParamsResponse) Size() (n int) {
 	}
 	var l int
 	_ = l
+	return n
+}
+
+func (m *MsgRequestExit) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Operator)
+	if l > 0 {
+		n += 1 + l + sovTx(uint64(l))
+	}
+	return n
+}
+
+func (m *MsgRequestExitResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.ValidatorAddress)
+	if l > 0 {
+		n += 1 + l + sovTx(uint64(l))
+	}
+	if m.RequestedHeight != 0 {
+		n += 1 + sovTx(uint64(m.RequestedHeight))
+	}
 	return n
 }
 
@@ -925,6 +1175,189 @@ func (m *MsgUpdateParamsResponse) Unmarshal(dAtA []byte) error {
 			return fmt.Errorf("proto: MsgUpdateParamsResponse: illegal tag %d (wire type %d)", fieldNum, wire)
 		}
 		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgRequestExit) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgRequestExit: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgRequestExit: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Operator", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Operator = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgRequestExitResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgRequestExitResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgRequestExitResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ValidatorAddress", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.ValidatorAddress = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field RequestedHeight", wireType)
+			}
+			m.RequestedHeight = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.RequestedHeight |= int64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := skipTx(dAtA[iNdEx:])

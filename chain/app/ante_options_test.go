@@ -3,8 +3,8 @@ package app
 import (
 	"context"
 	"testing"
-	"time"
 
+	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/x/auth/ante"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
@@ -13,10 +13,16 @@ import (
 
 type stubAccountKeeper struct{ ante.AccountKeeper }
 type stubBankKeeper struct{ authtypes.BankKeeper }
-type stubLockupKeeper struct{}
+type stubOwnStakeKeeper struct{}
 
-func (stubLockupKeeper) SelfStakeLockup(context.Context, sdk.ValAddress) (bool, time.Time, error) {
-	return false, time.Time{}, nil
+func (stubOwnStakeKeeper) CheckOwnStakeWithdrawal(context.Context, sdk.ValAddress, math.Int) error {
+	return nil
+}
+func (stubOwnStakeKeeper) ExitEffectiveAndBonded(context.Context, sdk.ValAddress) (bool, error) {
+	return false, nil
+}
+func (stubOwnStakeKeeper) ExitStakeHeld(context.Context, sdk.ValAddress) (bool, error) {
+	return false, nil
 }
 
 // A chain whose ante handler silently lacks the stake caps would accept any
@@ -24,7 +30,7 @@ func (stubLockupKeeper) SelfStakeLockup(context.Context, sdk.ValAddress) (bool, 
 func TestNewAnteHandlerRefusesAMissingCapsKeeper(t *testing.T) {
 	_, err := NewAnteHandler(HandlerOptions{
 		HandlerOptions: ante.HandlerOptions{AccountKeeper: stubAccountKeeper{}, BankKeeper: stubBankKeeper{}},
-		LockupKeeper:   stubLockupKeeper{},
+		OwnStakeKeeper: stubOwnStakeKeeper{},
 	})
 	require.ErrorContains(t, err, "stake caps keeper is required")
 }

@@ -97,4 +97,13 @@ message Params {
     (gogoproto.customtype) = "cosmossdk.io/math.Int",
     (gogoproto.nullable) = false
   ];
+
+  // max_commission_rate is the commission ceiling (S11, v0.12.0): no validator
+  // may charge more, or declare a max_rate above it. The floor is x/staking's own
+  // min_commission_rate. Bound [0.05, 0.25], and never below the floor.
+  string max_commission_rate = 14 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
 }

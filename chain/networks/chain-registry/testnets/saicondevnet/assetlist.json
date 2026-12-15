@@ -1,0 +1,43 @@
+{
+  "$schema": "../../assetlist.schema.json",
+  "chain_name": "saicondevnet",
+  "assets": [
+    {
+      "description": "The staking and participation token of SAICON.",
+      "denom_units": [
+        {
+          "denom": "nscn",
+          "exponent": 0,
+          "aliases": [
+            "satoshi-scn"
+          ]
+        },
+        {
+          "denom": "SCN",
+          "exponent": 8
+        }
+      ],
+      "type_asset": "sdk.coin",
+      "base": "nscn",
+      "name": "SAICON",
+      "display": "SCN",
+      "symbol": "SCN",
+      "logo_URIs": {
+        "png": "https://raw.githubusercontent.com/cosmos/chain-registry/master/testnets/saicondevnet/images/scn.png",
+        "svg": "https://raw.githubusercontent.com/cosmos/chain-registry/master/testnets/saicondevnet/images/scn.svg"
+      },
+      "images": [
+        {
+          "png": "https://raw.githubusercontent.com/cosmos/chain-registry/master/testnets/saicondevnet/images/scn.png",
+          "svg": "https://raw.githubusercontent.com/cosmos/chain-registry/master/testnets/saicondevnet/images/scn.svg",
+          "theme": {
+            "circle": false
+          }
+        }
+      ],
+      "socials": {
+        "website": "https://saicon.world"
+      }
+    }
+  ]
+}

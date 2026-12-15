@@ -23,7 +23,7 @@ import (
 
 // --- mock validatorregistry keeper (V-7 status gate) ----------------------
 
-// mockVRKeeper reports a per-validator SAiCoN status. A validator absent from
+// mockVRKeeper reports a per-validator SAICON status. A validator absent from
 // the map defaults to ACTIVE, so existing epoch tests (which don't configure
 // statuses) keep treating every bonded validator as active.
 type mockVRKeeper struct {
@@ -82,6 +82,13 @@ func initEpochFixture(t *testing.T, sk types.StakingKeeper) *fixture {
 
 func initEpochFixtureWithVR(t *testing.T, sk types.StakingKeeper, vr types.ValidatorregistryKeeper) *fixture {
 	t.Helper()
+	return initEpochFixtureWithGov(t, sk, vr, nil)
+}
+
+// initEpochFixtureWithGov is the epoch fixture with an x/gov view, for the
+// PS v2 governance signal. A nil view is the fixture without x/gov.
+func initEpochFixtureWithGov(t *testing.T, sk types.StakingKeeper, vr types.ValidatorregistryKeeper, gov types.GovKeeper) *fixture {
+	t.Helper()
 
 	encCfg := moduletestutil.MakeTestEncodingConfig(module.AppModule{})
 	addressCodec := addresscodec.NewBech32Codec(sdk.GetConfig().GetBech32AccountAddrPrefix())
@@ -99,12 +106,13 @@ func initEpochFixtureWithVR(t *testing.T, sk types.StakingKeeper, vr types.Valid
 		authority,
 		vr,
 		sk,
+		gov,
 	)
 	if err := k.Params.Set(ctx, types.DefaultParams()); err != nil {
 		t.Fatalf("failed to set params: %v", err)
 	}
 
-	return &fixture{ctx: ctx, keeper: k, addressCodec: addressCodec}
+	return &fixture{ctx: ctx, keeper: k, addressCodec: addressCodec, storeService: storeService}
 }
 
 func valFor(opSeed, consSeed string) (sdk.ValAddress, fakeValidator) {
@@ -139,7 +147,7 @@ func assertCountersReset(t *testing.T, f *fixture, valAddr sdk.ValAddress) {
 	require.NoError(t, err)
 	require.Equal(t, uint64(0), s, "signed counter should be 0 after reset")
 	require.Equal(t, uint64(0), m, "missed counter should be 0 after reset")
-	require.Equal(t, "1.000000000000000000", uptime.String(), "uptime should be 1 (no-blocks default) after reset")
+	require.Equal(t, "0.000000000000000000", uptime.String(), "uptime should be 0 (no observation) after reset")
 }
 
 // TestComputeEpoch_WritesSnapshotWithUptime: a validator that signed 90 of 100
@@ -170,9 +178,11 @@ func TestComputeEpoch_WritesSnapshotWithUptime(t *testing.T) {
 	assertCountersReset(t, f, valAddr)
 }
 
-// TestComputeEpoch_NoBlocksMeansFullUptime: a validator with no epoch-counter
-// entries is treated as total==0 → uptime=1 (benefit of the doubt).
-func TestComputeEpoch_NoBlocksMeansFullUptime(t *testing.T) {
+// TestComputeEpoch_NoBlocksIsTelemetryGrace: a validator with no epoch-counter
+// entries has missing telemetry. Until S11 that read uptime 1 ("the benefit of
+// the doubt"); now the first such epoch is no evidence: no PS, score 0,
+// telemetry_grace set (ADR-0009 §3, S11 ruling 5).
+func TestComputeEpoch_NoBlocksIsTelemetryGrace(t *testing.T) {
 	valAddr, fv := valFor("ps-nosi-op-seed-bbbb", "ps-nosi-cons-seed-bbb")
 	sk := mockStakingKeeper{validators: []stakingtypes.ValidatorI{fv}}
 	f := initEpochFixture(t, sk)
@@ -185,8 +195,11 @@ func TestComputeEpoch_NoBlocksMeansFullUptime(t *testing.T) {
 	require.True(t, found)
 	require.Equal(t, uint64(0), snap.BlocksSigned)
 	require.Equal(t, uint64(0), snap.BlocksMissed)
-	require.Equal(t, "1.000000000000000000", snap.UptimeFraction.String())
-	require.Equal(t, "1.000000000000000000", snap.ComputedScore.String())
+	require.Equal(t, "0.000000000000000000", snap.UptimeFraction.String())
+	require.Equal(t, "0.000000000000000000", snap.ComputedScore.String())
+	require.True(t, snap.TelemetryMissing)
+	require.True(t, snap.TelemetryGrace)
+	require.Nil(t, snap.Ps)
 	// Counters must be reset (already zero, but verify no leftover state).
 	assertCountersReset(t, f, valAddr)
 }
@@ -357,14 +370,15 @@ func TestComputeEpoch_CountersResetAfterEpoch(t *testing.T) {
 	// Verify counters are cleared.
 	assertCountersReset(t, f, valAddr)
 
-	// Epoch 2: do NOT re-seed → uptime=1 (no-blocks default).
+	// Epoch 2: do NOT re-seed → no observation: missing telemetry, graced.
 	require.NoError(t, f.keeper.ComputeEpoch(f.ctx, 2))
 	snap2, found, err := f.keeper.GetSnapshot(f.ctx, 2, valAddr)
 	require.NoError(t, err)
 	require.True(t, found)
 	require.Equal(t, uint64(0), snap2.BlocksSigned)
 	require.Equal(t, uint64(0), snap2.BlocksMissed)
-	require.Equal(t, "1.000000000000000000", snap2.UptimeFraction.String())
+	require.Equal(t, "0.000000000000000000", snap2.UptimeFraction.String())
+	require.True(t, snap2.TelemetryGrace)
 }
 
 func mustScore(t *testing.T, f *fixture, valAddr sdk.ValAddress, epoch uint64) string {

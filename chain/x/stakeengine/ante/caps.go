@@ -350,7 +350,7 @@ func (c *checker) withdrawSelfBond(delegator, validator string, amount sdk.Coin)
 	}
 	if !remaining.IsZero() && remaining.LT(types.EntryFloor()) {
 		return errorsmod.Wrapf(types.ErrSelfBondBelowFloor,
-			"validator %s would keep %s nscn of its own stake, below the %s nscn entry floor; withdraw all of it to exit",
+			"validator %s would keep %s nscn of its own stake, below the %s nscn entry floor; to leave, request an exit (MsgRequestExit)",
 			key, remaining, types.EntryFloor())
 	}
 	c.withdrawn[key] = get(c.withdrawn, key).Add(amount.Amount)

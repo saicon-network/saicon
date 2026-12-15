@@ -1,6 +1,6 @@
 ---
 id: ADR-0001
-title: Use Cosmos SDK / CometBFT for SAiCoN L1
+title: Use Cosmos SDK / CometBFT for SAICON L1
 status: accepted
 date: 2026-05-29
 deciders: [human-principal, architect]
@@ -10,11 +10,11 @@ superseded_by: null
 related: []
 ---
 
-# ADR-0001: Use Cosmos SDK / CometBFT for SAiCoN L1
+# ADR-0001: Use Cosmos SDK / CometBFT for SAICON L1
 
 ## Context
 
-SAiCoN Blockchain — an L1 network with the Proof of Participation (PoP) mechanism. We need a fundamental tech stack for:
+SAICON Blockchain — an L1 network built on Proof of Decentralization (PoD). Proof of Participation (PoP) is its participation component. We need a fundamental tech stack for:
 
 1. Consensus engine (BFT-finality, validator set management, block production)
 2. Application framework (state machine, modules, msgs, queries, hooks)
@@ -39,7 +39,7 @@ SAiCoN Blockchain — an L1 network with the Proof of Participation (PoP) mechan
 
 ## Decision
 
-**We use Cosmos SDK + CometBFT as the foundation for SAiCoN L1.**
+**We use Cosmos SDK + CometBFT as the foundation for SAICON L1.**
 
 Specifically:
 - **CometBFT** — unmodified, for consensus
@@ -69,7 +69,7 @@ Scaffold via `ignite chain scaffold` or an equivalent manual setup (WI-001 will 
 ❌ **Lock-in to the Go ecosystem** — it is hard to move to a Rust framework (e.g. Substrate)
 ❌ **Cosmos SDK breaking changes** — major version bumps (0.50 → 0.55) require migration work
 ❌ **Module composability constraints** — some Cosmos SDK design decisions impose constraints (e.g. monolithic state machine, no native parallelism for msg execution)
-❌ **Performance ceiling** — Tendermint-style BFT does not scale to tens of thousands of TPS; this is not a problem for SAiCoN v0.1, but it is a constraint for the distant future
+❌ **Performance ceiling** — Tendermint-style BFT does not scale to tens of thousands of TPS; this is not a problem for SAICON v0.1, but it is a constraint for the distant future
 ❌ **Patching required when deviating from mainstream** — custom consensus or novel validator selection would require forking CometBFT
 
 ### Neutral / Trade-offs
@@ -96,7 +96,7 @@ Scaffold via `ignite chain scaffold` or an equivalent manual setup (WI-001 will 
 
 ### Alt 2: Custom Build (from scratch)
 
-**Pros:** Full control, optimization for SAiCoN specifics.
+**Pros:** Full control, optimization for SAICON specifics.
 
 **Cons:** Catastrophic timeline blow-up. Consensus correctness is PhD-level work. Validator set management is months of work. Not reasonable for a small team's first network.
 
@@ -119,7 +119,7 @@ Scaffold via `ignite chain scaffold` or an equivalent manual setup (WI-001 will 
 **Pros:** Inherits L1 security, fast settlement.
 
 **Cons:**
-- SAiCoN was conceived as an L1 with its own validator economy — the rollup model changes the fundamental shape (sequencer vs validators)
+- SAICON was conceived as an L1 with its own validator economy — the rollup model changes the fundamental shape (sequencer vs validators)
 - PoP loses its meaning without its own consensus
 - Settlement to Ethereum ties us to the ETH gas economy
 

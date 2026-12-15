@@ -17,9 +17,9 @@ problems" below is closed by the owner.
 
 ## Context
 
-SAiCoN's influence model is `VP = min(bonded, validatorCap) × WARP/100 × C` (§2.0, §3.1). The
-`min(…)` term is not decoration: without it, voting power is stake-weighted and the whole
-Proof-of-Participation story collapses into stock Cosmos behaviour. **Today that term does not
+SAICON's influence model is `VP = min(bonded, validatorCap) × WARP/100 × C` (§2.0, §3.1). The
+`min(…)` term is not decoration: without it, voting power is stake-weighted and the
+concentration limit required by Proof of Decentralization (PoD) disappears. **Today that term does not
 exist** — when this ADR was written, DEVELOPMENT.md §1.4 stated it plainly: *"no caps of any
 kind (no stake check at registration at all)"*. S6 built the caps (see Implementation, below).
 
@@ -52,9 +52,14 @@ snapshot. The adaptive ladder from v1 is retained under **🔒 governance review
 
 Rationale for self-bond-only: if delegations counted, one pool of tokens could be recycled as
 delegations across many candidate nodes, manufacturing entry for an entire cartel at the cost of
-a single stake. Self-bond is capital the operator cannot lend to himself, and it is already
-immobilised for 60 days by V-3 (ante-enforced, §1.3). Entry threshold and lock-up are one gate,
-not two.
+a single stake. Self-bond is capital the operator cannot lend to himself, and it was
+immobilised for 60 days by V-3 (ante-enforced, §1.3), which made entry threshold and lock-up one
+gate. **Amended by [ADR-0017](ADR-0017-open-validator-positions.md) (v0.12.0):** a new validator
+carries no lock-up. What holds the gate now is that own stake leaves only through an exit request
+that takes the validator out of the set at an epoch boundary, after which that stake is held for 50
+days, so recycling one stake across N candidates costs N exits and N × 50 days; and the entity
+registry's attestation, seat cap and 5% entity cap (ADR-0014). Locks recorded before v0.12.0 run to
+their recorded expiry.
 
 *Calibration basis (honest):* **weak, and the number has since moved without one.** S-19 swept
 the ladder and recommended keeping 3,000; the floor was lowered to 2,000 by project decision

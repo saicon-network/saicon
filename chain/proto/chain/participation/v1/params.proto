@@ -47,4 +47,29 @@ message Params {
     (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
     (gogoproto.nullable) = false
   ];
+
+  // outage_uptime_floor is the epoch uptime, on 0-1, below which a validator
+  // counts as down for the outage rule (default 0.50, bounds [0.10, 0.90]).
+  string outage_uptime_floor = 7 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // outage_share_threshold is the share of the scored validators' consensus
+  // power, over the epoch's commits, that must be down for an epoch to be an
+  // outage: the share must exceed it (default 1/3, bounds [0.20, 0.50]). In an
+  // outage no WARP moves.
+  string outage_share_threshold = 8 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // block_quality_min_expected is the fewest expected proposer turns in an
+  // epoch for which block quality has input; below it the signal is dropped
+  // (default 3, bounds [3, 10]).
+  string block_quality_min_expected = 9 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
 }

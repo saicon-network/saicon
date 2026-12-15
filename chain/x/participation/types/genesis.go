@@ -55,7 +55,91 @@ func (gs GenesisState) Validate() error {
 			}
 		}
 	}
-	return validateWarps(gs.Warps, gs.Scores)
+	if err := validateWarps(gs.Warps, gs.Scores); err != nil {
+		return err
+	}
+	return gs.validatePSv2()
+}
+
+// validatePSv2 checks the PS v2 state of the epoch in progress (S11). Every
+// record is keyed by the address bytes it carries, so a duplicate would
+// silently collapse two rows on import: duplicates are refused, compared by
+// bytes whatever prefix spells them.
+func (gs GenesisState) validatePSv2() error {
+	key := func(name string, i int, addr string) (string, error) {
+		if addr == "" {
+			return "", fmt.Errorf("participation genesis: %s[%d]: empty validator_address", name, i)
+		}
+		_, raw, err := bech32.DecodeAndConvert(addr)
+		if err != nil {
+			return "", fmt.Errorf("participation genesis: %s[%d] (%s): invalid validator_address: %w", name, i, addr, err)
+		}
+		return string(raw), nil
+	}
+
+	seen := map[string]int{}
+	for i, c := range gs.EpochBlocksProposed {
+		k, err := key("epoch_blocks_proposed", i, c.ValidatorAddress)
+		if err != nil {
+			return err
+		}
+		if j, dup := seen[k]; dup {
+			return fmt.Errorf("participation genesis: epoch_blocks_proposed[%d] (%s): duplicate validator, already in epoch_blocks_proposed[%d]", i, c.ValidatorAddress, j)
+		}
+		seen[k] = i
+	}
+
+	seen = map[string]int{}
+	for i, t := range gs.EpochProposerTurns {
+		k, err := key("epoch_proposer_turns", i, t.ValidatorAddress)
+		if err != nil {
+			return err
+		}
+		if j, dup := seen[k]; dup {
+			return fmt.Errorf("participation genesis: epoch_proposer_turns[%d] (%s): duplicate validator, already in epoch_proposer_turns[%d]", i, t.ValidatorAddress, j)
+		}
+		seen[k] = i
+		if t.Turns.IsNil() || t.Turns.IsNegative() {
+			return fmt.Errorf("participation genesis: epoch_proposer_turns[%d] (%s): turns must be set and not negative", i, t.ValidatorAddress)
+		}
+	}
+
+	seen = map[string]int{}
+	for i, c := range gs.EpochFirstCommit {
+		k, err := key("epoch_first_commit", i, c.ValidatorAddress)
+		if err != nil {
+			return err
+		}
+		if j, dup := seen[k]; dup {
+			return fmt.Errorf("participation genesis: epoch_first_commit[%d] (%s): duplicate validator, already in epoch_first_commit[%d]", i, c.ValidatorAddress, j)
+		}
+		seen[k] = i
+		if c.Count == 0 {
+			return fmt.Errorf("participation genesis: epoch_first_commit[%d] (%s): height must be positive", i, c.ValidatorAddress)
+		}
+	}
+
+	ids := map[uint64]bool{}
+	for _, id := range gs.EpochGovProposals {
+		if ids[id] {
+			return fmt.Errorf("participation genesis: epoch_gov_proposals: duplicate proposal %d", id)
+		}
+		ids[id] = true
+	}
+
+	votes := map[string]int{}
+	for i, v := range gs.GovVotes {
+		k, err := key("gov_votes", i, v.ValidatorAddress)
+		if err != nil {
+			return err
+		}
+		vk := fmt.Sprintf("%d/%x", v.ProposalId, k)
+		if j, dup := votes[vk]; dup {
+			return fmt.Errorf("participation genesis: gov_votes[%d] (%d, %s): duplicate vote, already in gov_votes[%d]", i, v.ProposalId, v.ValidatorAddress, j)
+		}
+		votes[vk] = i
+	}
+	return nil
 }
 
 // snapshotKey is a snapshot's store key in a form a map can hold: its epoch

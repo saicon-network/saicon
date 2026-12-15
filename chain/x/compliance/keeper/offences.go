@@ -103,6 +103,19 @@ func (k Keeper) recordOffence(ctx sdk.Context, e comet.Evidence, kind types.Misb
 		before = len(vals)
 	}
 
+	// S11: CometBFT reports the VP-derived power; the offence keeps the stock
+	// power at the infraction, which the sanction slashes with.
+	power := eq.Power
+	if k.stakePower != nil {
+		cons, err := sdk.ConsAddressFromBech32(eq.ConsensusAddress)
+		if err != nil {
+			return err
+		}
+		if power, err = k.stakePower.StockPowerAt(ctx, cons, eq.Height, eq.Power); err != nil {
+			return err
+		}
+	}
+
 	offence := types.Offence{
 		EvidenceHash:       types.FormatEvidenceHash(hash),
 		Validator:          operator.String(),
@@ -110,7 +123,7 @@ func (k Keeper) recordOffence(ctx sdk.Context, e comet.Evidence, kind types.Misb
 		Kind:               kind,
 		InfractionHeight:   eq.Height,
 		InfractionTime:     eq.Time,
-		Power:              eq.Power,
+		Power:              power,
 		DoubleSignFraction: d,
 		EntityId:           entity,
 		RecordedHeight:     ctx.BlockHeight(),

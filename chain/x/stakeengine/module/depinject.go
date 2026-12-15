@@ -43,7 +43,7 @@ type ModuleInputs struct {
 	AuthKeeper types.AuthKeeper
 	BankKeeper types.BankKeeper
 	// Concrete keeper types, as x/rewards takes them: depinject provides staking
-	// as *stakingkeeper.Keeper and the SAiCoN keepers by value, so naming them
+	// as *stakingkeeper.Keeper and the SAICON keepers by value, so naming them
 	// gives a unique bind without explicit interface bindings.
 	StakingKeeper           *stakingkeeper.Keeper
 	ParticipationKeeper     participationkeeper.Keeper

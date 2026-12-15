@@ -20,7 +20,7 @@ var _ = math.Inf
 // proto package needs to be updated.
 const _ = proto.GoGoProtoPackageIsVersion3 // please upgrade the proto package
 
-// Status defines the validator status in the SAiCoN Proof of Participation model.
+// Status records the validator lifecycle state in the SAICON registry.
 // See chain/docs/validators/README.md §2 and chain/docs/adr/ADR-0003-validator-status-enum.md.
 //
 // Status numeric values are FROZEN — never reuse or rename. Add new statuses

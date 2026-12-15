@@ -22,10 +22,10 @@ Of particular interest: consensus failures and halts, anything that moves or min
 the intended path, ways around the stake caps, lock-up or slashing rules, and invariant violations.
 
 Out of scope: the block explorer fork and the static site (report issues there as ordinary bugs),
-vulnerabilities in third-party dependencies that are not exploitable through SAiCoN (report those
+vulnerabilities in third-party dependencies that are not exploitable through SAICON (report those
 upstream), denial of service by raw traffic volume, and social engineering.
 
 ## Supported versions
 
-SAiCoN is on a DevNet. Only the latest release is supported, and the network may be reset from a
+SAICON is on a DevNet. Only the latest release is supported, and the network may be reset from a
 fresh genesis between releases. Nothing on the DevNet has monetary value.

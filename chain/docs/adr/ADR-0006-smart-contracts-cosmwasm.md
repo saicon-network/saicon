@@ -4,7 +4,7 @@ Status: **Proposed** (2026-06-10)
 
 ## Context
 
-SAiCoN today is a pure **native-module** chain (Cosmos SDK / CometBFT): all logic — staking,
+SAICON today is a pure **native-module** chain (Cosmos SDK / CometBFT): all logic — staking,
 slashing, gov, and our PoP modules (validatorregistry, compliance, participation, rewards) — is
 Go compiled into the node binary. There is **no general-purpose VM / smart-contract layer**.
 
@@ -16,7 +16,7 @@ a chain upgrade + governance).
 
 ## Decision
 
-Adopt **CosmWasm** (`x/wasm`) as SAiCoN's smart-contract layer:
+Adopt **CosmWasm** (`x/wasm`) as SAICON's smart-contract layer:
 
 - WASM-based contract VM as an SDK module, sandboxed and gas-metered.
 - Contracts can hold/transfer `SCN`, and **read** PoP state (validator status, Participation

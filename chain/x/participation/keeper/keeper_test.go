@@ -23,7 +23,8 @@ type fixture struct {
 	ctx          context.Context
 	keeper       keeper.Keeper
 	addressCodec address.Codec
-	// storeService is set by initFixture only, for tests that write raw bytes.
+	// storeService is set by initFixture and the epoch fixtures, for tests
+	// that write raw bytes.
 	storeService corestore.KVStoreService
 }
 
@@ -44,6 +45,7 @@ func initFixture(t *testing.T) *fixture {
 		encCfg.Codec,
 		addressCodec,
 		authority,
+		nil,
 		nil,
 		nil,
 	)

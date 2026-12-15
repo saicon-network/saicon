@@ -1,4 +1,4 @@
-// Package chain reads the SAiCoN chain over its two public interfaces.
+// Package chain reads the SAICON chain over its two public interfaces.
 //
 // RPC is used for one thing only: the proposer of a block. That fact is in
 // every header and in no query — /cosmos/base/tendermint/v1beta1/blocks without

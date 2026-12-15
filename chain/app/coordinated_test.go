@@ -125,21 +125,35 @@ func (c *testChain) consBytes(o offence) []byte {
 }
 
 // offenceNow is validator idx's duplicate vote at the last committed block,
-// with its tokens now as the power.
+// with the power CometBFT held for it at that height, as real evidence carries
+// it. The harness runs in stock mode, where that is the stock power in force
+// at the height (x/selection's history, S11): an update takes effect two
+// blocks after the block that made it, so a delegation in the last block is
+// not in it yet. With no record the tokens now are the power, as before S11.
 func (c *testChain) offenceNow(idx int) offence {
 	c.t.Helper()
 	ctx := c.ctx()
+	tokens := c.tokens(ctx, c.vals[idx].val).Quo(c.app.StakingKeeper.PowerReduction(ctx)).Int64()
+	power, err := c.app.SelectionLedger.StockPowerAt(ctx, sdk.ConsAddress(c.consKeys[idx].PubKey().Address()), c.height, tokens)
+	require.NoError(c.t, err)
 	return offence{
 		idx:    idx,
 		height: c.height,
 		time:   c.time,
-		power:  c.tokens(ctx, c.vals[idx].val).Quo(c.app.StakingKeeper.PowerReduction(ctx)).Int64(),
+		power:  power,
 	}
 }
 
 // misbehave finalizes and commits one block, one second on, whose Misbehavior
 // holds one DUPLICATE_VOTE per offence.
 func (c *testChain) misbehave(offs ...offence) *abci.ResponseFinalizeBlock {
+	c.t.Helper()
+	return c.finalizeBlock(time.Second, c.misbehaviour(offs...))
+}
+
+// misbehaviour is the Misbehavior list of one DUPLICATE_VOTE per offence, as
+// CometBFT hands it to the next block.
+func (c *testChain) misbehaviour(offs ...offence) []abci.Misbehavior {
 	c.t.Helper()
 	ctx := c.ctx()
 	bonded, err := c.app.StakingKeeper.TotalBondedTokens(ctx)
@@ -155,7 +169,7 @@ func (c *testChain) misbehave(offs ...offence) *abci.ResponseFinalizeBlock {
 			TotalVotingPower: total.Int64(),
 		})
 	}
-	return c.finalizeBlock(time.Second, mb)
+	return mb
 }
 
 // doubleSign is misbehave of each validator's offenceNow.
@@ -309,9 +323,15 @@ func TestADoubleSignIsRecordedUnderXEvidencesHash(t *testing.T) {
 }
 
 // A third validator of an already armed entity records its offence and arms
-// nothing again; the three-member entity is legal from genesis too.
+// nothing again; the three-member entity is legal from genesis too. D, outside
+// the entity, keeps x/staking bonding a validator once A, B and C are jailed:
+// with none bonded the chain would stop at that block, as a stock chain does
+// (S11 W3b-F2).
 func TestAThirdDoubleSignOfAnArmedEntityDoesNotArmAgain(t *testing.T) {
 	c := newTestChain(t, withDoubleSignReady(), withSharedEntity("entity-abc", 0, 1, 2))
+	require.NoError(t, c.createFourthValidator(c.ctx(), 5_000))
+	c.nextBlock(time.Second)
+	c.comet.requireNames("A", "B", "C", "fourth")
 	c.requireInvariants()
 
 	require.Empty(t, eventsOf(c.doubleSign(0), compliancetypes.EventTypeEntityArmed))
@@ -1322,31 +1342,41 @@ func TestARecreatedValidatorOnTheOldKeyIsNotSanctioned(t *testing.T) {
 			name = "the same operator"
 		}
 		t.Run(name, func(t *testing.T) {
-			c := newTestChain(t, withDoubleSignReady(), withSharedEntity("entity-ab", 0, 1))
+			// Epochs off: A leaves in the next block, and no epoch mints into the
+			// supply measurements.
+			c := newTestChain(t, withDoubleSignReady(), withSharedEntity("entity-ab", 0, 1), withoutEpochs())
 			a, b := c.vals[0], c.vals[1].val
 			oa := c.offenceNow(0)
 			c.misbehave(oa)
 			require.True(t, c.app.SlashingKeeper.IsTombstoned(c.ctx(), c.consAddr(0)))
 			require.Empty(t, c.armed(), "one offender does not arm")
 
-			// Past the 60-day lock-up and the 21-day unbonding, A's operator takes
-			// everything out; the unbonded validator with no shares is removed.
+			// Past the 60-day lock-up and the 21-day unbonding, A's operator asks to
+			// leave; at T0 all of its stake comes out and the unbonded validator
+			// with no shares is removed.
 			c.nextBlock(61 * 24 * time.Hour)
 			old, err := c.app.StakingKeeper.GetValidator(c.ctx(), a.val)
 			require.NoError(t, err)
 			require.True(t, old.IsUnbonded())
-			c.deliverOK(a, stakingtypes.NewMsgUndelegate(a.addr.String(), a.val.String(),
-				sdk.NewCoin(stakeenginetypes.BondDenom, old.Tokens)))
+			c.leave(a)
 			_, err = c.app.StakingKeeper.GetValidator(c.ctx(), a.val)
 			require.ErrorIs(t, err, stakingtypes.ErrNoValidatorFound, "x/staking removed A")
 			removed, err := c.app.ComplianceKeeper.RemovedConsensus.Has(c.ctx(), c.consAddr(0))
 			require.NoError(t, err)
 			require.True(t, removed, "the removal hook recorded A's tombstoned key")
 
-			// A validator on A's old consensus key.
+			// A validator on A's old consensus key. The same operator can create one
+			// at A's address only once A's own stake is back, 50 days after its exit
+			// (v0.12.0): until then the registry refuses the creation.
 			creator := a
 			if !sameOperator {
 				creator = c.delegators[2]
+			} else {
+				requireTxError(t, c.createValidatorTx(creator, "A", 20_000), vrtypes.ErrExitEffective)
+				c.nextBlock(vrtypes.ExitStakeReturnPeriod)
+				md, _, err := c.app.ValidatorregistryKeeper.GetValidatorMetadata(c.ctx(), a.val)
+				require.NoError(t, err)
+				require.True(t, md.Exit.StakeReturned, "A's own stake is back")
 			}
 			require.Equal(t, uint32(0), c.createValidatorTx(creator, "A", 20_000).Code)
 			c.nextBlock(time.Second)

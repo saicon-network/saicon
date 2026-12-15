@@ -112,9 +112,9 @@ CLI and API use a **lowercase string** (`"active"`). Storage and wire use int32.
 
 ### Mapping to Cosmos SDK BondStatus
 
-`stakingtypes.BondStatus` has 3 values: `Unbonded`, `Unbonding`, `Bonded`. The mapping is many-to-one (SAiCoN statuses → BondStatus):
+`stakingtypes.BondStatus` has 3 values: `Unbonded`, `Unbonding`, `Bonded`. The mapping is many-to-one (SAICON statuses → BondStatus):
 
-| SAiCoN Status | Cosmos BondStatus | Reasoning |
+| SAICON Status | Cosmos BondStatus | Reasoning |
 |---|---|---|
 | `STATUS_BONDING` | `Unbonded` | Lock-up is active but the validator is not yet in the active set |
 | `STATUS_ACTIVE` | `Bonded` | In the active set, signing blocks |
@@ -140,7 +140,7 @@ func (s Status) ToBondStatus() stakingtypes.BondStatus {
 }
 ```
 
-**Reverse mapping is impossible** (lossy): the SAiCoN status cannot be recovered from `BondStatus`. This is by design — the SAiCoN status is stored in `x/validatorregistry`, and BondStatus is a derived view for x/staking integration.
+**Reverse mapping is impossible** (lossy): the SAICON status cannot be recovered from `BondStatus`. This is by design — the SAICON status is stored in `x/validatorregistry`, and BondStatus is a derived view for x/staking integration.
 
 ### Ordering
 
@@ -196,7 +196,7 @@ func (s Status) CanReceiveDelegations() bool {
 
 ### Negative
 
-❌ **Mapping lossy** — the SAiCoN status cannot be recovered from BondStatus → we must rely on our own storage
+❌ **Mapping lossy** — the SAICON status cannot be recovered from BondStatus → we must rely on our own storage
 ❌ **Six statuses** — a larger state space than the Cosmos standard (3) → more transition tests are needed
 ❌ **No lifecycle ordering in the enum** — a separate `StatusDisplayOrder` slice is needed for the UI
 
@@ -229,7 +229,7 @@ func (s Status) CanReceiveDelegations() bool {
 
 ### Alt 4: Two-tier status (BondStatus + SaiconSubstatus)
 
-**Pros:** Cleanly separates Cosmos-native vs SAiCoN-specific
+**Pros:** Cleanly separates Cosmos-native vs SAICON-specific
 **Cons:** Every query requires 2 fields; more invariants for consistency; harder for CLI display
 **Verdict:** Worth considering for future modules, but overkill for v0.1. For now a single Status with a derived BondStatus is sufficient.
 

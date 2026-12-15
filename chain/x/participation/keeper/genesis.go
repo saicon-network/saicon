@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"cosmossdk.io/collections"
+	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/bech32"
 
@@ -79,6 +80,52 @@ func (k Keeper) InitGenesis(ctx context.Context, genState types.GenesisState) er
 		}
 	}
 
+	for i, c := range genState.EpochBlocksProposed {
+		addr, err := valAddrOf(c.ValidatorAddress)
+		if err != nil {
+			return fmt.Errorf("participation genesis: epoch_blocks_proposed[%d] (%s): %w", i, c.ValidatorAddress, err)
+		}
+		if err := k.EpochBlocksProposed.Set(ctx, addr.Bytes(), c.Count); err != nil {
+			return fmt.Errorf("participation genesis: epoch_blocks_proposed[%d] (%s): %w", i, c.ValidatorAddress, err)
+		}
+	}
+
+	for i, t := range genState.EpochProposerTurns {
+		addr, err := valAddrOf(t.ValidatorAddress)
+		if err != nil {
+			return fmt.Errorf("participation genesis: epoch_proposer_turns[%d] (%s): %w", i, t.ValidatorAddress, err)
+		}
+		if err := k.EpochProposerTurns.Set(ctx, addr.Bytes(), t.Turns); err != nil {
+			return fmt.Errorf("participation genesis: epoch_proposer_turns[%d] (%s): %w", i, t.ValidatorAddress, err)
+		}
+	}
+
+	for i, c := range genState.EpochFirstCommit {
+		addr, err := valAddrOf(c.ValidatorAddress)
+		if err != nil {
+			return fmt.Errorf("participation genesis: epoch_first_commit[%d] (%s): %w", i, c.ValidatorAddress, err)
+		}
+		if err := k.EpochFirstCommit.Set(ctx, addr.Bytes(), c.Count); err != nil {
+			return fmt.Errorf("participation genesis: epoch_first_commit[%d] (%s): %w", i, c.ValidatorAddress, err)
+		}
+	}
+
+	for _, id := range genState.EpochGovProposals {
+		if err := k.EpochGovProposals.Set(ctx, id); err != nil {
+			return fmt.Errorf("participation genesis: epoch_gov_proposals (%d): %w", id, err)
+		}
+	}
+
+	for i, v := range genState.GovVotes {
+		addr, err := valAddrOf(v.ValidatorAddress)
+		if err != nil {
+			return fmt.Errorf("participation genesis: gov_votes[%d] (%s): %w", i, v.ValidatorAddress, err)
+		}
+		if err := k.GovVotes.Set(ctx, collections.Join(v.ProposalId, addr.Bytes())); err != nil {
+			return fmt.Errorf("participation genesis: gov_votes[%d] (%s): %w", i, v.ValidatorAddress, err)
+		}
+	}
+
 	return nil
 }
 
@@ -138,6 +185,53 @@ func (k Keeper) ExportGenesis(ctx context.Context) (*types.GenesisState, error) 
 
 	if err := k.Warp.Walk(ctx, nil, func(_ []byte, w types.WarpState) (bool, error) {
 		genesis.Warps = append(genesis.Warps, w)
+		return false, nil
+	}); err != nil {
+		return nil, err
+	}
+
+	// PS v2 (S11): the block-quality counts and the governance record of the
+	// epoch in progress. Proposed and expected turns are two walks for the same
+	// reason as signed and missed: a validator that proposed nothing has no
+	// proposed entry.
+	if err := k.EpochBlocksProposed.Walk(ctx, nil, func(addr []byte, n uint64) (bool, error) {
+		genesis.EpochBlocksProposed = append(genesis.EpochBlocksProposed, types.EpochCount{
+			ValidatorAddress: sdk.ValAddress(addr).String(),
+			Count:            n,
+		})
+		return false, nil
+	}); err != nil {
+		return nil, err
+	}
+	if err := k.EpochProposerTurns.Walk(ctx, nil, func(addr []byte, t math.LegacyDec) (bool, error) {
+		genesis.EpochProposerTurns = append(genesis.EpochProposerTurns, types.ProposerTurns{
+			ValidatorAddress: sdk.ValAddress(addr).String(),
+			Turns:            t,
+		})
+		return false, nil
+	}); err != nil {
+		return nil, err
+	}
+	if err := k.EpochFirstCommit.Walk(ctx, nil, func(addr []byte, h uint64) (bool, error) {
+		genesis.EpochFirstCommit = append(genesis.EpochFirstCommit, types.EpochCount{
+			ValidatorAddress: sdk.ValAddress(addr).String(),
+			Count:            h,
+		})
+		return false, nil
+	}); err != nil {
+		return nil, err
+	}
+	if err := k.EpochGovProposals.Walk(ctx, nil, func(id uint64) (bool, error) {
+		genesis.EpochGovProposals = append(genesis.EpochGovProposals, id)
+		return false, nil
+	}); err != nil {
+		return nil, err
+	}
+	if err := k.GovVotes.Walk(ctx, nil, func(key collections.Pair[uint64, []byte]) (bool, error) {
+		genesis.GovVotes = append(genesis.GovVotes, types.GovVoteRecord{
+			ProposalId:       key.K1(),
+			ValidatorAddress: sdk.ValAddress(key.K2()).String(),
+		})
 		return false, nil
 	}); err != nil {
 		return nil, err

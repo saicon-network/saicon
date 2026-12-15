@@ -196,3 +196,44 @@ func TestWarpParams_Validate(t *testing.T) {
 	require.ErrorContains(t, p.Warp().Validate(), "0 <= warp_threshold <= warp_initial <= 100")
 	require.Equal(t, p.ValidateWarp(), p.Warp().Validate(), "Params.ValidateWarp is the same check")
 }
+
+// RecoverWarp, the step of a validator outside the consensus set below the
+// threshold: rise × (initial − WARP), at least WarpRecoveryMinStep, capped at
+// initial. The defaults' numbers were computed by script.
+func TestRecoverWarp_StepsTowardInitial(t *testing.T) {
+	initial, rise := types.DefaultWarpInitial(), types.DefaultWarpRise()
+	for _, c := range []struct{ from, to string }{
+		{"55", "57.5"},
+		{"63.5975", "65.23775"},
+		{"0", "8"},
+		{"79.5", "80"},  // the minimum binds and the cap holds
+		{"79.95", "80"}, // ditto
+		{"70", "71"},    // exactly where the minimum starts to bind: 0.10 × 10 = 1
+		{"75", "76"},    // the minimum: 0.10 × 5 = 0.5 < 1
+		{"80", "80"},    // at initial: unchanged
+		{"90", "90"},    // above initial: unchanged, never lowered
+	} {
+		require.Equal(t, dec(c.to).String(), types.RecoverWarp(dec(c.from), initial, rise).String(), "from %s", c.from)
+	}
+}
+
+// With the minimum, a validator below the threshold reaches it within
+// ceil(initial − WARP) steps, here at threshold == initial == 80 and the
+// smallest rise the params allow above 0 at this precision.
+func TestRecoverWarp_CrossesWithinTheMinimumBound(t *testing.T) {
+	initial := types.DefaultWarpInitial()
+	rise := math.LegacySmallestDec()
+	for _, from := range []string{"0", "0.5", "33.3", "64.999999999999999999", "79", "79.999999999999999999"} {
+		w := dec(from)
+		bound := initial.Sub(w).Ceil().TruncateInt64()
+		steps := int64(0)
+		for w.LT(initial) {
+			next := types.RecoverWarp(w, initial, rise)
+			require.True(t, next.GT(w), "from %s: a step below initial always rises", from)
+			w = next
+			steps++
+		}
+		require.Equal(t, initial.String(), w.String(), "from %s: it ends at initial", from)
+		require.LessOrEqual(t, steps, bound, "from %s", from)
+	}
+}

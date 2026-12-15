@@ -90,6 +90,13 @@ func (k Keeper) InitGenesis(ctx context.Context, genState types.GenesisState) er
 		// height above these values.
 		md.BondingStartHeight = clampHeight(md.BondingStartHeight, height)
 		md.LastStatusChangeHeight = clampHeight(md.LastStatusChangeHeight, height)
+		// A pending exit applies at the first boundary strictly after its request
+		// height; left at the old chain's height it would wait for the restarted
+		// chain to reach it, with every own-stake withdrawal refused meanwhile.
+		// An effective exit keeps its heights: they only record when it happened.
+		if md.Exit.IsPending() {
+			md.Exit.RequestedHeight = clampHeight(md.Exit.RequestedHeight, height)
+		}
 
 		if err := k.SetValidatorMetadata(ctx, addr, md); err != nil {
 			return fmt.Errorf("validatorregistry genesis: validators[%d] (%s): %w", i, md.ValidatorAddress, err)

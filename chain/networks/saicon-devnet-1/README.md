@@ -1,6 +1,6 @@
 # saicon-devnet-1
 
-The published facts of the SAiCoN DevNet, the network a new operator joins.
+The published facts of the SAICON DevNet, the network a new operator joins.
 
 | File | What it is |
 |---|---|

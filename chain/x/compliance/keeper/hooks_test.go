@@ -92,7 +92,7 @@ func TestHooks_ZeroFractionIsIgnored(t *testing.T) {
 }
 
 // TestHooks_UnregisteredValidatorNoError: a slash on a validator not present in
-// the SAiCoN registry must be a no-op — the hook short-circuits when
+// the SAICON registry must be a no-op — the hook short-circuits when
 // GetValidatorStatus reports not-found, and must never error (it runs inside
 // slashing and would otherwise halt the chain).
 func TestHooks_UnregisteredValidatorNoError(t *testing.T) {

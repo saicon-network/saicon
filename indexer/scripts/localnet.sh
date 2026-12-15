@@ -99,14 +99,14 @@ must "$S" genesis collect-gentxs --home "$HOME_DIR"
 VAL=$("$S" keys show validator --bech val -a "${KR[@]}")
 ATT=$("$S" keys show attestor -a "${KR[@]}")
 GEN="$HOME_DIR/config/genesis.json"
-HASH=$(printf '%s' 'SAiCoN localnet operator entity' | "${SHA256[@]}" | cut -d' ' -f1)
+HASH=$(printf '%s' 'SAICON localnet operator entity' | "${SHA256[@]}" | cut -d' ' -f1)
 # The same entity block as chain/docker/entrypoint-singlenode.sh, with the devnet's cap floors.
 jq --arg att "$ATT" --arg val "$VAL" --arg h "$HASH" '
     .app_state.participation.params.epoch_length_blocks = "10"
   | .app_state.stakeengine.params.validator_cap_floor = "200000000000000"
   | .app_state.stakeengine.params.entity_cap_floor = "200000000000000"
   | .app_state.entityregistry.params.attestors = [$att]
-  | .app_state.entityregistry.entities = [{"id":"saicon-devnet-operator","display_name":"SAiCoN DevNet operator","attestation_hash":$h,"attestor":$att,"status":"ENTITY_STATUS_ATTESTED","attested_height":"1"}]
+  | .app_state.entityregistry.entities = [{"id":"saicon-devnet-operator","display_name":"SAICON DevNet operator","attestation_hash":$h,"attestor":$att,"status":"ENTITY_STATUS_ATTESTED","attested_height":"1"}]
   | .app_state.entityregistry.members = [{"validator":$val,"entity_id":"saicon-devnet-operator","attested_height":"1"}]' \
   "$GEN" > "$GEN.tmp" && mv "$GEN.tmp" "$GEN"
 # Production parameters the indexer's data can depend on, copied from the same entrypoint:

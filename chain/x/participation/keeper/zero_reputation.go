@@ -82,6 +82,13 @@ func (k Keeper) ZeroReputation(ctx context.Context, addr sdk.ValAddress, epoch u
 		zero := math.LegacyZeroDec()
 		snap.Warp = &zero
 	}
+	// A PS v2 snapshot's ps goes with its score. The three signals and their
+	// weights stay as measured, like the block counts below; V-16b accepts a
+	// ps of 0 beside them as a punished snapshot.
+	if snap.Ps != nil {
+		zero := math.LegacyZeroDec()
+		snap.Ps = &zero
+	}
 
 	// blocks_signed / blocks_missed / votes_participated are left as recorded:
 	// they are measurements of what happened, not a score. Rewriting them would

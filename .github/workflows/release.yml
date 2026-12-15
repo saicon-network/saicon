@@ -40,7 +40,7 @@ jobs:
           COMMIT: ${{ github.sha }}
         run: |
           mkdir -p "../dist/pkg"
-          go build \
+          go build -trimpath \
             -ldflags "-X github.com/cosmos/cosmos-sdk/version.Name=saicon \
                       -X github.com/cosmos/cosmos-sdk/version.AppName=saicond \
                       -X github.com/cosmos/cosmos-sdk/version.Version=${VERSION} \

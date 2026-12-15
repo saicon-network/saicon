@@ -91,8 +91,9 @@ func TestRouterPathLimitsValidatorsPerDelegator(t *testing.T) {
 	require.True(t, c.hasDelegation(ctx, d.addr, fourth))
 }
 
-// 4. An operator keeps at least the entry floor of its own stake, or leaves
-// entirely; after the lock-up a full exit is allowed.
+// 4. An operator keeps at least the entry floor of its own stake; taking out the
+// rest is leaving, which goes through MsgRequestExit (ADR-0017), so the router
+// path refuses it even after the lock-up.
 func TestRouterPathKeepsTheOperatorAtOrAboveTheFloorOrOut(t *testing.T) {
 	c := newTestChain(t)
 	ctx := c.ctx().WithBlockTime(afterLockup)
@@ -109,8 +110,8 @@ func TestRouterPathKeepsTheOperatorAtOrAboveTheFloorOrOut(t *testing.T) {
 	require.NoError(t, c.deliverViaRouter(ctx, exactly), "leaving exactly the floor is allowed")
 
 	exit := stakingtypes.NewMsgUndelegate(a.addr.String(), a.val.String(), sdk.NewCoin(stakeenginetypes.BondDenom, floor))
-	require.NoError(t, c.deliverViaRouter(ctx, exit), "a full exit after the lock-up is allowed")
-	require.False(t, c.hasDelegation(ctx, a.addr, a.val))
+	require.ErrorIs(t, c.deliverViaRouter(ctx, exit), vrtypes.ErrExitNotPossible, "a full withdrawal is an exit: MsgRequestExit")
+	require.True(t, c.hasDelegation(ctx, a.addr, a.val))
 }
 
 // 5. Inside the 60-day lock-up the operator's own stake cannot move.
@@ -353,6 +354,7 @@ func TestAnteRefusesWithTheSameErrorAndChangesNothing(t *testing.T) {
 			sdk.NewCoin(stakeenginetypes.BondDenom, amount)))
 		require.Equal(t, stakeenginetypes.ErrSelfBondBelowFloor.ABCICode(), res.Code, res.Log)
 		require.Equal(t, stakeenginetypes.ErrSelfBondBelowFloor.Codespace(), res.Codespace)
+		require.Contains(t, res.Log, "to leave, request an exit (MsgRequestExit)", "the way out is an exit request")
 		require.Equal(t, scnInt(validatorSelfSCN), c.tokens(c.ctx(), a.val))
 	})
 }

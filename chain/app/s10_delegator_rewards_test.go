@@ -191,6 +191,27 @@ func TestDistributionInvariantsCatchUnbookedCoins(t *testing.T) {
 	require.Contains(t, msg, "reference count")
 }
 
+// requireEarnedEP requires that every genesis validator scored PS 100 in each
+// epoch up to epoch, on real commits, and holds the EP that earns: genesis's
+// 1 plus one per epoch. The reward decision reads that EP.
+func requireEarnedEP(t *testing.T, c *testChain, ctx sdk.Context, epoch uint64) {
+	t.Helper()
+	pk := c.app.ParticipationKeeper
+	for i, v := range c.vals {
+		for e := uint64(1); e <= epoch; e++ {
+			s, found, err := pk.GetSnapshot(ctx, e, v.val)
+			require.NoError(t, err)
+			require.True(t, found, "validator %d epoch %d", i, e)
+			require.NotNil(t, s.Ps, "validator %d epoch %d", i, e)
+			require.Equal(t, "100.000000000000000000", s.Ps.String(), "validator %d epoch %d", i, e)
+		}
+		ep, found, err := pk.GetEP(ctx, v.val)
+		require.NoError(t, err)
+		require.True(t, found)
+		require.Equal(t, int64(1+epoch), ep.AccumulatedEp.Int64(), "validator %d EP", i)
+	}
+}
+
 // S10: the PoP share reaches a validator's delegators and its operator's
 // commission, and a wallet's claim pays it.
 //
@@ -220,7 +241,7 @@ func TestDistributionInvariantsCatchUnbookedCoins(t *testing.T) {
 // The test runs epoch 1 (height 5) and withdraws in heights 6 to 9, before
 // epoch 2 at height 10 pays again.
 func TestPoPRewardReachesDelegatorsAndTheOperator(t *testing.T) {
-	c := newTestChain(t, withFastRounds(), withPayoutNumbers())
+	c := newTestChain(t, withFastRounds(), withPayoutNumbers(), withDoubleSignReady())
 	a := c.vals[0]
 	d0, d1 := c.delegators[0], c.delegators[1]
 
@@ -238,6 +259,7 @@ func TestPoPRewardReachesDelegatorsAndTheOperator(t *testing.T) {
 
 	c.runTo(5) // epoch 1
 	ctx := c.ctx()
+	requireEarnedEP(t, c, ctx, 1)
 
 	// --- x/rewards side: same decision, new route -------------------------
 	share := math.NewInt(990_000_000)
@@ -335,8 +357,9 @@ func TestPoPRewardReachesDelegatorsAndTheOperator(t *testing.T) {
 // snapshots. A run of the bare DistributeEpochRewards on a throwaway context
 // shows exactly that partial state; MaybeRunEpoch must leave none of it.
 func TestAnAbortedEpochLeavesNoTrace(t *testing.T) {
-	c := newTestChain(t, withFastRounds(), withPayoutNumbers())
+	c := newTestChain(t, withFastRounds(), withPayoutNumbers(), withDoubleSignReady())
 	c.runTo(9) // epoch 1 paid at height 5; height 10 closes epoch 2
+	requireEarnedEP(t, c, c.ctx(), 1)
 	ctx, _ := c.ctx().CacheContext()
 	require.Equal(t, int64(10), ctx.BlockHeight())
 	rk, dk := c.app.RewardsKeeper, c.app.DistrKeeper

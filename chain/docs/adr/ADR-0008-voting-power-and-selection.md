@@ -15,6 +15,15 @@ Update (S10, November 2026, v0.11.0): WARP is measured on-chain each epoch (ADR-
 the stake-weighted power consensus uses; and the PoP reward share is paid through x/distribution,
 so it reaches delegators. Consensus power is not written and rewards are not ∝ VP: "Implementation
 (S10, November 2026): the preview" and *Implementation status* below.
+Update (S11, December 2026, ships in the `v0.12.0` upgrade): §1 and §3 are built. `x/selection`
+seats 53 validators by WARP and draws 22 with the x/randomness seed (the owner's 2026-11-27
+decision supersedes the interim policy below; the Q1'27 audit keeps its scope), and writes each
+seat's VP into consensus. While x/staking's `max_validators` is 75, as in `v0.12.0`, the pool has
+at most 22 validators outside the 53, so every lottery ticket wins and the seed only orders entry
+under the change cap; the lottery decides seats once a later raise of `max_validators` lets more
+than 75 validators bond. The three quantities left unpinned under *Where the code contradicts
+the Register* are pinned there. Rewards ∝ VP is still not built (brief S-18), and the ADR stays
+*Proposed* until B1 and the audit. "Implementation (S11, December 2026)" below.
 Origin: Register v1.0 (2026-07-24, adopted wholesale by project decision) + the code-review
 finding that opened B11 (DEVELOPMENT.md:310–312, 377).
 Related: [ADR-0004](ADR-0004-validator-activation-model.md) (activation), ADR-0009 (PS + WARP —
@@ -26,7 +35,7 @@ the B5 hand-off below).
 
 ## Context
 
-SAiCoN's premise is that **participation, not stake size, decides influence**
+SAICON's premise is that **participation, not stake size, decides influence**
 (DEVELOPMENT.md:17–18). At the consensus layer the chain currently contradicts that premise:
 voting power is stock stake-weighted top-N from `x/staking`, with no selection layer at all
 (DEVELOPMENT.md:61). Making the premise real requires two things defined together:
@@ -43,7 +52,7 @@ in 50–300 (DEVELOPMENT.md:207–208). Stages 2, 3 and 4 of the calibration pro
 A purely deterministic Top-K set ossifies: a validator outside the top seats never signs blocks,
 therefore never accrues the participation record that ranking is computed from, therefore never
 enters. The lottery is the mobility mechanism that stops that loop. But a lottery needs an
-entropy source that its own beneficiaries cannot steer — and SAiCoN has none. The Register
+entropy source that its own beneficiaries cannot steer — and SAICON has none. The Register
 decided every parameter of the lottery except the one property that makes it a lottery.
 
 ## Decision
@@ -215,7 +224,7 @@ source the beneficiaries control.
 
 | Criterion | (a) block-/app-hash | (b) commit–reveal | (c) per-validator VRF | (d) external beacon (drand via IBC / oracle) |
 |---|---|---|---|---|
-| **Proposer can bias?** | **Yes — grindable.** CometBFT's proposer for a height is known in advance; it controls tx inclusion and can force a round change, so it can *search* over candidate seeds. Bounded only by the cost of missed proposals. | No grinding — commitments fix the inputs before anything is visible | No grinding — a VRF output is a deterministic function of (key, input); a holder cannot produce an alternative for the same input | No — the beacon neither knows nor cares about SAiCoN |
+| **Proposer can bias?** | **Yes — grindable.** CometBFT's proposer for a height is known in advance; it controls tx inclusion and can force a round change, so it can *search* over candidate seeds. Bounded only by the cost of missed proposals. | No grinding — commitments fix the inputs before anything is visible | No grinding — a VRF output is a deterministic function of (key, input); a holder cannot produce an alternative for the same input | No — the beacon neither knows nor cares about SAICON |
 | **Participant can bias?** | n/a | **Yes — last revealer.** Sees others' reveals, withholds its own to flip the aggregate: one binary choice per withholder, amplifiable by a coalition | **Residual: one bit per late submitter.** An output is public once submitted, so the last submitter still chooses submit/withhold. Grinding is gone; the binary choice is not — and it is **amplifiable by a coalition on exactly the same terms as (b)**: *k* coordinated late submitters choose among 2^*k* combinations | No (threshold BLS: output unknown to any participant until the threshold is reached) |
 | **If the source stalls** | never stalls | reveal shortfall ⇒ no seed ⇒ rotation stalls, or falls back — and **the fallback becomes the real source** | submission shortfall ⇒ same; needs an explicit quorum + fail-safe | beacon or relayer outage ⇒ rotation stalls; a **foreign liveness dependency inside the consensus path** |
 | **Cost per rotation** (weekly) | zero | 2 txs × participants (≈224 txs/week at 112 candidates) + a non-reveal penalty rule | 1 tx + 1 verification × participants; at weekly cadence, negligible | relayer operation + 1 verification |
@@ -233,12 +242,12 @@ cheapest source is not a defensible trade.
 dependency, no new keys, well-understood. Two costs decide against it. First, the last-revealer
 bias is the same order as (c)'s residual, so it buys nothing there. Second, it only works if
 non-reveal is penalized — a **new stake-touching penalty**, introduced in the same release wave
-in which SAiCoN *removes* stake slashing for ordinary downtime (Phase 1 zero, DEVELOPMENT.md:161).
+in which SAICON *removes* stake slashing for ordinary downtime (Phase 1 zero, DEVELOPMENT.md:161).
 Punishing a validator that crashed between commit and reveal, while not punishing one that was
 simply offline, is a policy inconsistency that would need its own justification.
 
 **(c) per-validator VRF — ✅ SELECTED (owner, 2026-07-28).** The decisive argument is operational, not
-cryptographic: **the expensive part of a VRF is per-validator key management, and SAiCoN is
+cryptographic: **the expensive part of a VRF is per-validator key management, and SAICON is
 building that ceremony anyway.** B3 requires beneficial-owner attestation *before first
 activation* (DEVELOPMENT.md:369) — a per-validator registration step that does not exist today
 and must exist before selection goes live. Registering a VRF public key inside that same
@@ -280,7 +289,7 @@ bound the severity — each with a caveat, and all of it to be *measured* rather
 **(d) external beacon — rejected for now, kept as the documented upgrade path.** A t-of-n
 threshold beacon is the only option that removes even the one-bit residual, because no
 participant learns the output before the threshold is reached; consuming drand over IBC buys
-that without SAiCoN running a DKG. The price is a foreign liveness dependency in the consensus
+that without SAICON running a DKG. The price is a foreign liveness dependency in the consensus
 path of an L1 whose whole premise is that participation is measured on-chain — and it does not
 even remove the need for a local fail-safe, since whatever the chain does when the beacon is
 unreachable *is* the randomness source for those rotations. Make that trade if the (c) residual
@@ -389,7 +398,7 @@ not as a refutation of this ADR's choice:
   not control. It does not after a round whose outputs all came from the binder's coalition, and it
   does not for round 2 after the upgrade: round 1 always ends SKIPPED, so round 2's input is a
   function of public data (round 1 has no outputs, because it admits no key), and whoever binds keys
-  before round 2's cutoff can choose among them. On the DevNet that is the SAiCoN operator; on a
+  before round 2's cutoff can choose among them. On the DevNet that is the SAICON operator; on a
   network of several entities it is every operator.
 - **Key custody.** The chain proves the operator account offered the key and that someone holds its
   secret. It cannot prove the operator alone holds it.
@@ -469,7 +478,9 @@ The rulings, from the same delegated decision as ADR-0009's
   `vp_share = vp / total_vp`, where `total_vp` is the sum over eligible validators, as a 6-decimal
   string, truncated. An ineligible validator shows its `vp`, a `vp_share` of `"0"` and the first
   reason that applies, in the reward gate's order: `not active`, `non-compliant`, `EP=0`, then
-  `warp below threshold`. `stock_share` is its CometBFT power (tokens / `PowerReduction`, as
+  `warp below threshold`. (Since v0.12.0 the same reason keeps a validator out of x/selection's
+  pool; how it comes back is under *Implementation (S11)*, *Return after a low WARP*.)
+  `stock_share` is its CometBFT power (tokens / `PowerReduction`, as
   x/staking computes it) over the bonded set's total, same format. Validators are ordered by `vp`
   descending, ties by `operator_address` ascending as a string, as the spec says and as a reader
   sees it. (Byte order would disagree: bech32's alphabet is not in ASCII order. Ties are common,
@@ -488,9 +499,128 @@ What it is for: seeing on DevNet how VP would redistribute power, before the sel
 exists to act on it. What stays unbuilt: §1's normalization and `ValidatorUpdate` writing, §3's
 selection, and seats from the B11 draw (shadow mode since S8).
 
+## Implementation (S11, December 2026): selection and VP in consensus
+
+§1's VP and §3's selection are built in `x/selection` (`chain/x/selection/`) and ship in the
+`v0.12.0` upgrade. The owner decided them on 2026-07-28 and 2026-11-27 and delegated the design
+calls; the rulings, each with what it costs if wrong, are in
+the design notes (R1–R6). In short:
+
+- **Pool and seats.** The pool is x/staking's bonded validators with registry `ACTIVE`, `C = 1`
+  and `WARP ≥ warp_threshold` (65), less the entity caps: per entity the first
+  `max_active_seats` (2) by one comparator (WARP desc, pre-cap VP desc, operator bytes asc), and
+  the kept members share the entity stake cap in that order. The first `ranking_seats` (53) of the
+  pool are seated by rank; the rest form one ticket per attested entity, held by its first member
+  outside the ranking, weighing `q²` with `q = floor(WARP · 10⁶)`, and `lottery_seats` (22) are
+  drawn without replacement: draw `i` is `SHA-256("saicon/selection/lottery/v1" ‖ seed ‖
+  u32be(i))` modulo the remaining weight, walked over the tickets in entity-id order (R1, R2).
+- **Cadence and inputs.** The rotation is x/randomness's round: the snapshot (pool, ranks,
+  tickets) is taken in the block the round's window opens, before any output is on chain, and the
+  rotation runs in the round's closing block with its seed. A round that is not drawn, or has no
+  snapshot, keeps the set. A seated target that cannot take a seat at the rotation leaves its
+  seat empty until the next one, and targets beyond `ranking_seats + lottery_seats` are cut, so a
+  rotation never seats more than the seat count (R3).
+- **VP into consensus (normalization pinned).** `power = floor(VP / PowerReduction)` (10⁶ nscn,
+  the stock unit), at least 1 for a seat with VP > 0, recomputed every block; no global
+  normalization, since CometBFT uses only ratios. x/staking's EndBlock is wrapped: its updates are
+  recorded and not returned; x/selection, the last EndBlocker, returns the difference between the
+  set it computes and a mirror of what CometBFT holds (R4).
+- **Slashing by stake.** x/staking's updates form a stock-power history keyed by the height they
+  take effect. x/slashing reads x/staking through an adapter that replaces the evidence's power
+  (VP) with the stock power in force at the infraction, so the burn is
+  `slash_fraction × stake at the infraction`, as stock computes it; x/compliance records the same
+  stock power. A record is pruned only when no admissible evidence can reach it (R4).
+- **Fees and rewards.** The S11 decision of 13 December 2026 keeps x/distribution's fee split by
+  actual commit power. Selected mode targets VP and stock mode targets staking power.
+  The effective power includes transition limits. A bonded validator outside the set signs nothing, is not scored (x/participation
+  skips it like a non-`ACTIVE` one: no snapshot, its idle epochs decay EP when it is next
+  scored, and its WARP is frozen at or above `warp_threshold` and recovers below it, see
+  *Return after a low WARP*) and gets no PoP reward (a
+  fourth gate condition, `not in the consensus set`). The PoP split stays equal (R4).
+- **Between rotations.** A seat is ejected in the block x/staking jails its validator, stops
+  bonding it or leaves it at power 0, or when its VP reaches 0 (C = 0 does that); a registry
+  status, a filed exit and the WARP threshold keep a validator out of the pool only, and it
+  leaves at the next rotation (R4).
+- **Return after a low WARP.** A validator the snapshot leaves out with `warp below threshold`
+  keeps its seat until the rotation and is scored while it holds it. Once unseated it is no
+  longer scored, and at each epoch close x/participation raises its WARP toward
+  `warp_initial` by `warp_rise × (warp_initial − WARP)`, at least 1 point, until a close takes
+  it to `warp_threshold` or above; from there it is frozen (ADR-0009, *Implementation (S11)*,
+  "Recovery outside the consensus set"). The first snapshot after that close has it in the
+  pool, and it competes for a seat at that round's rotation like any member. x/selection's
+  EndBlock runs after x/participation's (`app/app_config.go`), so a close and a snapshot in
+  the same block read the raised WARP. At the defaults (epochs of 100 blocks, a round every 7
+  epochs, a 100-block window) a snapshot reads the closes up to the fifth after the previous
+  rotation, so, by the validator's WARP when it was unseated: from about 54.6 up (55 crosses
+  after five closes, at 65.23775) it is back in the next round's pool, 7 epochs after it left;
+  from about 26.9 up, the round after (14 epochs); below that, the third round (21 epochs; 16
+  closes from 0). Until this rule (2026-12-07) nothing raised the WARP of an unseated
+  validator, and in selected mode one left out for a low WARP never returned.
+- **Liveness.** Every step goes through the change cap: a rotation, the move to x/staking's set
+  after fewer seats than `min_seats` (4; 1 on the DevNet at the upgrade) or `enabled = false`,
+  and the stock steps from genesis and the upgrade, which run every block until the set is
+  x/staking's. The validators that have not signed since they entered hold at most
+  `max_power_change` (0.25, bound [0.05, 0.33]) of the power: entrants are deferred and leavers
+  held over, an entrant's power is limited until its first vote reaches the app, and when no
+  entrant fits, a seat is free and every held validator has signed, exactly one is admitted as
+  exempt (`cap_met = false`), so a set of one or two can grow. A failed step (error or panic) is
+  discarded and keeps the set; in that block only x/staking's jailed, unbonded and zero-power
+  validators leave, and the power limit still applies to the rest, unless no validator that has
+  signed stays: then x/staking's set is written in full and the module moves to stock mode
+  (R5). What this assumes, and
+  where the bound does not hold, listed in full in R5 ("Every assumption"):
+  1. a validator that has signed once counts as watched until x/slashing jails it, and the
+     validators that have signed are assumed to stay online; entrants are not proven live;
+  2. once x/staking has jailed or unbonded every validator that has signed, the validators left
+     that have not signed are not kept on their own: outside a rotation the set becomes
+     x/staking's bonded set in full at stock powers (the stock step, the eject-only step, or the
+     move to stock mode, reason `no signed seat stays`, from selected mode), the set a stock chain
+     writes in that block, and the module stays in stock mode so the blocks after keep it; at a
+     rotation, the rotation's targets in full;
+  3. when no validator CometBFT holds that has signed stays after the cap's phases (none is left
+     at power 0, where it would sign nothing), the first that has signed, can keep signing and
+     holds a power above 0 alone is kept (a leaver by largest current power, then a target), and
+     the other seats are put back in priority order where they fit and leave every seat above 0
+     (with one kept and powers that do not depend on the set, a free seat or the lowest-priority
+     seat's); while the share of power that leaves is above the cap, each other validator that has
+     signed is kept too where it fits and, with the seats put back, lowers that share; only when
+     none can stay are the targets seated in full (a rotation's by seat priority, x/staking's
+     bonded set in stock mode and in the eject-only step), a held validator that has not signed
+     staying only as one of them, and the whole new set has not signed in that step, as on a stock
+     chain whose set changes at once; each such step emits `selection_set_replaced`. Until one of
+     them signs, no step drops a validator x/staking still bonds: a rotation is skipped, and a
+     seat ejected in selected mode moves the module to stock mode;
+  4. the power limit gives each unwatched validator at least 1, so the watched keep more than two
+     thirds only while their power W and the number n of unwatched satisfy
+     W·(1 − 3L) > 2n·(1 − L) at cap L (W > 6n at 0.25). In stock mode that is far below any set
+     the 2,000 SCN entry floor allows; in selected mode W is VP power and depends on WARP (a seat
+     and a held-over leaver are kept at any WARP above 0), so one watched validator at the floor
+     against 74 unsigned validators falls below W > 6n at 0.25 with WARP under 0.2225;
+  5. when x/staking bonds no validator, every validator is removed and the chain stops at that
+     block, as it did before v0.12.0;
+  6. at genesis, at the upgrade and after an export every validator CometBFT holds counts as
+     having signed;
+  7. the eject-only step does not record votes, so while the full step keeps failing a validator
+     that signs stays counted as unsigned and its power stays limited (the safe side).
+- **Visible.** Queries `active-set`, `rotation [round]`, `latest-rotation`, `params`; the
+  rotation record carries the seed, the snapshot and every decision, so anyone can recompute
+  the draw. Invariant V-17 is checked and logged, never halting.
+
+What it does not do: rewards ∝ VP (brief S-18); the B5 clamp; raising `staking.max_validators`
+(the pool is drawn from x/staking's bonded set, its top `max_validators` (75) by stake, so with
+75 seats the selection can remove validators from that set but never bring in a smaller one, and
+every lottery ticket wins: the lottery orders entry and decides seats only after a raise, a
+separate decision); a calibration of 53 + 22, γ = 2 or the cap (B1, Stage 11).
+
 ## Consequences
 
 ### Implementation status
+
+What exists as of S11 (ships in `v0.12.0`): §1's VP is written into consensus and §3's selection
+runs in `x/selection`, with the B11 seed drawing the lottery seats (while x/staking's
+`max_validators` is 75 every ticket wins and the seed orders entry; *Implementation (S11)*,
+above). The S10 list below is kept as it was; its third bullet ("no consensus write") no longer
+holds from `v0.12.0`.
 
 What exists as of S10 (v0.11.0):
 
@@ -516,13 +646,13 @@ The bullets below were verified in this repository on branch `main` when this AD
   hook error must not propagate into staking's `BlockValidatorUpdates`, and a stock staking store
   key listed in `chain/app/sim_test.go:249`. There is no VP type, no VP state, no VP query.
   *(True when written; since S10 there is a VP query and its response type, still no VP state.)*
-- **No SAiCoN module is even able to change the validator set.** All four modules declare
+- **No SAICON module is even able to change the validator set.** All four modules declare
   `appmodule.HasEndBlocker` (e.g. `chain/x/participation/module/module.go:29`, EndBlock at
   `:177`), whose `EndBlock` returns only `error`; none implements the ABCI variant returning
   `[]abci.ValidatorUpdate`, and `abci.ValidatorUpdate` does not appear in `chain/x` or
   `chain/app` at all. Consensus weight is produced solely by stock `x/staking`, wired with **no
   configuration** at `chain/app/app_config.go:202` (`stakingmodulev1.Module{}`) and running in the
-  EndBlocker chain *ahead* of the SAiCoN modules (`chain/app/app_config.go:135–141`). That is
+  EndBlocker chain *ahead* of the SAICON modules (`chain/app/app_config.go:135–141`). That is
   top-N by bonded stake at the SDK default `MaxValidators`; `chain/config.yml` (26 lines) sets no
   staking genesis params.
 - **The `WARP/100` factor has no input.** `x/participation` Params carry only
@@ -575,7 +705,8 @@ The bullets below were verified in this repository on branch `main` when this AD
   **rounding rule** for normalized VP → int64 power, and a **minimum power floor**. Without all
   three, a small validator's VP can truncate to 0 and it is silently dropped from the very set it
   was selected into. **This ADR names them as required implementation details; they are decided
-  nowhere.**
+  nowhere.** *(Pinned in S11: one power unit is 10⁶ nscn of VP, the stock unit, with no global
+  normalization; VP is floored to it; a seat with VP > 0 has at least 1.)*
 
 ### Operational and design consequences
 
@@ -646,7 +777,7 @@ material.
   formulas and selection pseudocode (231–264); §3.2 Stages 2/3/4 (271–273); §3.3 the `stake_exit`
   and `hidden_cartel_20` failures (285–286); §3.4 measured vs asserted (296–316); §5 blockers B1,
   B3, B5, B11, B12 (365–378); §6 ADR index (398).
-- *SAiCoN Validator Parameter Decision Register v1.0* (2026-07-24), adopted wholesale by owner
+- *SAICON Validator Parameter Decision Register v1.0* (2026-07-24), adopted wholesale by owner
   decision; cross-verification against the seven studies archived in the owner's
   `Validator-Module-13-Questions-MERGED.md` (DEVELOPMENT.md:412–417).
 - [ADR-0004](ADR-0004-validator-activation-model.md) — activation is staking-hook driven; this

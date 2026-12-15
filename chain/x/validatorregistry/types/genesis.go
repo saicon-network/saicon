@@ -65,6 +65,9 @@ func (gs GenesisState) Validate() error {
 			return fmt.Errorf("validators[%d] (%s): lockup_duration_seconds %d overflows the expiry (maximum %d)",
 				i, md.ValidatorAddress, md.LockupDurationSeconds, MaxRepresentableLockupSeconds)
 		}
+		if err := md.Exit.validate(); err != nil {
+			return fmt.Errorf("validators[%d] (%s): exit: %w", i, md.ValidatorAddress, err)
+		}
 	}
 
 	return nil

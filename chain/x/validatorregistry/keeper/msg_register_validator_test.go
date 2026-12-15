@@ -20,7 +20,7 @@ func TestRegisterValidator_CreatesBonding(t *testing.T) {
 
 	resp, err := ms.RegisterValidator(f.ctx, &types.MsgRegisterValidator{
 		Creator:               creator,
-		LockupDurationSeconds: 0, // default
+		LockupDurationSeconds: 0, // no lock-up
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, resp.ValidatorAddress)
@@ -30,7 +30,7 @@ func TestRegisterValidator_CreatesBonding(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	require.Equal(t, types.Status_STATUS_BONDING, md.Status)
-	require.Equal(t, types.DefaultLockupDurationSeconds, md.LockupDurationSeconds)
+	require.Zero(t, md.LockupDurationSeconds, "new validators carry no lock-up by default")
 	require.True(t, md.ComplianceFlag)
 }
 
@@ -56,14 +56,30 @@ func TestRegisterValidator_CustomLockup(t *testing.T) {
 	require.Equal(t, fiveYears, md.LockupDurationSeconds)
 }
 
-// ...but never a SHORTER one. This message is permissionless and the duration is
-// signer-supplied, so without a floor an operator could register a one-second
-// lock-up and walk straight past V-3: IsLocked would be false, the ante would
-// wave the self-undelegate through, and the invariant would skip the validator.
-// The bypass was previously neutralised only by accident — the registry record
-// was deleted on MsgCreateValidator and re-created with the default — and became
-// live once the reset was correctly narrowed to terminal records.
-func TestRegisterValidator_RejectsLockupBelowTheMinimum(t *testing.T) {
+// Since v0.12.0 there is no chain minimum: any positive duration up to ten years
+// is a voluntary lock-up, including one second.
+func TestRegisterValidator_VoluntaryLockup(t *testing.T) {
+	for _, d := range []int64{1, types.MaxLockupDurationSeconds} {
+		f := initFixture(t)
+		ms := keeper.NewMsgServerImpl(f.keeper)
+		accAddr := sdk.AccAddress([]byte("registrant-acct-volu"))[:20]
+		creator, _ := f.addressCodec.BytesToString(accAddr)
+
+		_, err := ms.RegisterValidator(f.ctx, &types.MsgRegisterValidator{Creator: creator, LockupDurationSeconds: d})
+		require.NoError(t, err)
+
+		md, found, err := f.keeper.GetValidatorMetadata(f.ctx, sdk.ValAddress(accAddr))
+		require.NoError(t, err)
+		require.True(t, found)
+		require.Equal(t, d, md.LockupDurationSeconds)
+		locked, _, err := f.keeper.SelfStakeLockup(f.ctx, sdk.ValAddress(accAddr))
+		require.NoError(t, err)
+		require.True(t, locked, "a voluntary lock-up is enforced from registration")
+	}
+}
+
+// A negative duration is refused and leaves no record.
+func TestRegisterValidator_RejectsNegativeLockup(t *testing.T) {
 	f := initFixture(t)
 	ms := keeper.NewMsgServerImpl(f.keeper)
 
@@ -72,7 +88,7 @@ func TestRegisterValidator_RejectsLockupBelowTheMinimum(t *testing.T) {
 
 	_, err := ms.RegisterValidator(f.ctx, &types.MsgRegisterValidator{
 		Creator:               creator,
-		LockupDurationSeconds: 1,
+		LockupDurationSeconds: -1,
 	})
 	require.ErrorIs(t, err, types.ErrLockupTooShort)
 
@@ -81,8 +97,8 @@ func TestRegisterValidator_RejectsLockupBelowTheMinimum(t *testing.T) {
 	require.False(t, found, "a rejected registration must leave no record")
 }
 
-// Zero keeps its meaning of "use the chain default".
-func TestRegisterValidator_ZeroLockupUsesDefault(t *testing.T) {
+// Zero means no lock-up (before v0.12.0 it meant "the 60-day default").
+func TestRegisterValidator_ZeroLockupMeansNone(t *testing.T) {
 	f := initFixture(t)
 	ms := keeper.NewMsgServerImpl(f.keeper)
 
@@ -95,7 +111,11 @@ func TestRegisterValidator_ZeroLockupUsesDefault(t *testing.T) {
 	md, found, err := f.keeper.GetValidatorMetadata(f.ctx, sdk.ValAddress(accAddr))
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, types.DefaultLockupDurationSeconds, md.LockupDurationSeconds)
+	require.Zero(t, md.LockupDurationSeconds)
+	locked, unlockAt, err := f.keeper.SelfStakeLockup(f.ctx, sdk.ValAddress(accAddr))
+	require.NoError(t, err)
+	require.False(t, locked)
+	require.True(t, unlockAt.IsZero())
 	require.Positive(t, md.BondingStartHeight,
 		"a zero lock start is the V-3 false-positive-halt primitive; it must never be stored")
 }

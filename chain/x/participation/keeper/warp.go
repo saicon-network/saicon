@@ -38,14 +38,15 @@ type warpUpdate struct {
 	ps, before, after math.LegacyDec
 }
 
-// nextWarp works out a scored validator's WARP for this epoch from its
-// computed_score (S10 rulings R1, R6). It writes nothing: ComputeEpoch pins the
+// nextWarp works out a scored validator's WARP for this epoch from the epoch's
+// Participation Score on 0-100 (S10 ruling R6; since S11 the PS v2 itself, no
+// longer computed_score × 100). It writes nothing: ComputeEpoch pins the
 // result in the snapshot and then stores it.
 //
 // The starting point is the stored value, or warp_initial for a validator never
 // measured before. A row ZeroReputation wrote before the first measurement
 // counts as stored: the punished validator starts from 0, not from 80.
-func (k Keeper) nextWarp(ctx context.Context, addr sdk.ValAddress, score math.LegacyDec, p types.Params) (warpUpdate, error) {
+func (k Keeper) nextWarp(ctx context.Context, addr sdk.ValAddress, ps math.LegacyDec, p types.Params) (warpUpdate, error) {
 	before := p.WarpInitial
 	w, found, err := k.GetWarp(ctx, addr)
 	if err != nil {
@@ -57,7 +58,7 @@ func (k Keeper) nextWarp(ctx context.Context, addr sdk.ValAddress, score math.Le
 		}
 		before = w.Value
 	}
-	ps := types.WarpInput(score)
+	ps = types.ClampWarp(ps)
 	return warpUpdate{
 		ps:     ps,
 		before: before,
@@ -86,6 +87,67 @@ func (k Keeper) storeWarp(ctx context.Context, addr sdk.ValAddress, epochID uint
 	return nil
 }
 
+// recoverWarp is the epoch close's step for a validator it did not score
+// because the validator is outside the consensus set (ADR-0009 Implementation
+// (S11), "Recovery outside the consensus set"). ComputeEpoch has established
+// that x/staking bonds it, that the registry holds it ACTIVE and that the
+// consensus set is wired. The stored row decides:
+//
+//   - no row: nothing is written; the validator reads as warp_initial, which is
+//     at or above warp_threshold;
+//   - last_epoch 0: the row is ZeroReputation's punishment of a validator never
+//     scored, and stays as it is;
+//   - a value at or above warp_threshold: frozen, as before;
+//   - a value below it: one step, types.RecoverWarp, toward warp_initial, and
+//     warp_recovered.
+//
+// Unscored, a validator below the threshold would stay out of x/selection's
+// pool for good: nothing else moves its WARP while it holds no seat. Above the
+// threshold the design's reason for not scoring unseated validators holds
+// unchanged (S11 selection design, R4), and the row is left alone.
+//
+// The step keeps last_epoch: a recovery is not a measurement, as a punishment
+// is not, so the row stays backed by the snapshot of the epoch that last
+// measured it (V-16). It writes no snapshot, no EP and no warp_updated. It
+// never fails the close: a row that cannot be read or holds a value outside
+// [0, 100], or a write that fails, is logged and the WARP is left as it was.
+func (k Keeper) recoverWarp(ctx context.Context, epochID uint64, addr sdk.ValAddress, p types.Params) {
+	sdkCtx := sdk.UnwrapSDKContext(ctx)
+	logger := sdkCtx.Logger()
+	w, found, err := k.GetWarp(ctx, addr)
+	if err != nil {
+		logger.Error("participation: stored WARP not readable; no recovery step",
+			"validator", addr.String(), "epoch_id", epochID, "err", err)
+		return
+	}
+	if !found || w.LastEpoch == 0 {
+		return
+	}
+	if err := types.ValidateWarpValue(w.Value); err != nil {
+		logger.Error("participation: stored WARP invalid; no recovery step",
+			"validator", addr.String(), "epoch_id", epochID, "err", err)
+		return
+	}
+	if w.Value.GTE(p.WarpThreshold) {
+		return
+	}
+	before := w.Value
+	w.Value = types.RecoverWarp(before, p.WarpInitial, p.WarpRise)
+	if err := k.SetWarp(ctx, addr, w); err != nil {
+		logger.Error("participation: recovered WARP not written; no recovery step",
+			"validator", addr.String(), "epoch_id", epochID, "err", err)
+		return
+	}
+	sdkCtx.EventManager().EmitEvent(sdk.NewEvent(
+		types.EventTypeWarpRecovered,
+		sdk.NewAttribute(types.AttributeKeyValidator, addr.String()),
+		sdk.NewAttribute(types.AttributeKeyEpochID, strconv.FormatUint(epochID, 10)),
+		sdk.NewAttribute(types.AttributeKeyWarpBefore, before.String()),
+		sdk.NewAttribute(types.AttributeKeyWarpAfter, w.Value.String()),
+		sdk.NewAttribute(types.AttributeKeyEligible, strconv.FormatBool(types.WarpEligible(w.Value, p.WarpThreshold))),
+	))
+}
+
 // zeroWarp sets a validator's WARP to 0 (S10 ruling R7). The epoch it was last
 // measured in is kept: punishment is not a measurement. A validator never
 // measured gets a row anyway, with last_epoch 0, so that it does not start
@@ -104,13 +166,19 @@ func (k Keeper) zeroWarp(ctx context.Context, addr sdk.ValAddress) error {
 //
 //   - stored under the validator it names;
 //   - set, and within [0, 100];
-//   - backed by a snapshot at its last_epoch, the epoch that wrote it; or, with
-//     last_epoch 0 (punished before it was ever scored), exactly 0.
+//   - backed by a snapshot at its last_epoch, the epoch that last measured it;
+//     or, with last_epoch 0 (punished before it was ever scored), exactly 0.
 //
-// The engine maintains all three by construction (ComputeEpoch writes the
-// snapshot and the row together; ZeroReputation keeps last_epoch). This is the
-// cross-check, and it is checked rather than halted: until S11 hands WARP to
-// consensus, a broken row distorts a preview, not a block.
+// The engine maintains all three by construction: ComputeEpoch writes the
+// snapshot and the row together when it scores a validator, and the two steps
+// that move a value without measuring it keep last_epoch, ZeroReputation's
+// zero and the recovery of a validator outside the consensus set
+// (recoverWarp), which never touches a last_epoch 0 row. So a row's value can
+// differ from the warp its last_epoch's snapshot pinned. This is the
+// cross-check, and it is checked rather than halted. Since v0.12.0
+// x/selection reads WARP for the pool and each seat's power, so a broken row
+// can distort a block, not only a preview; it stays logged (DEVELOPMENT.md
+// §1.3, V-16).
 //
 // Returns (message, broken). broken == true indicates a violation.
 func (k Keeper) WarpInvariant(ctx context.Context) (string, bool) {

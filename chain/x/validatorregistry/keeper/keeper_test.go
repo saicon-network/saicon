@@ -50,6 +50,12 @@ func initFixtureWithStaking(t *testing.T, sk types.StakingKeeper) *fixture {
 		sk,
 	)
 
+	// The stateful x/staking double fires the AfterUnbondingInitiated hook as
+	// x/staking does, so an exit's own unbonding is put on hold (v0.12.0).
+	if fs, ok := sk.(*fakeStaking); ok {
+		fs.afterUnbonding = k.Hooks().AfterUnbondingInitiated
+	}
+
 	// Initialize params
 	if err := k.Params.Set(ctx, types.DefaultParams()); err != nil {
 		t.Fatalf("failed to set params: %v", err)

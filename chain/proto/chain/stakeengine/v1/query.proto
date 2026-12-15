@@ -35,6 +35,12 @@ service Query {
   rpc EntityStake(QueryEntityStakeRequest) returns (QueryEntityStakeResponse) {
     option (google.api.http).get = "/saicon/chain/stakeengine/v1/entities/{entity_id}/stake";
   }
+  // CommissionBounds is the range every validator's commission lies in: the
+  // floor (x/staking's min_commission_rate), the ceiling (max_commission_rate)
+  // and the code bounds governance moves them within (S11, v0.12.0).
+  rpc CommissionBounds(QueryCommissionBoundsRequest) returns (QueryCommissionBoundsResponse) {
+    option (google.api.http).get = "/saicon/chain/stakeengine/v1/commission_bounds";
+  }
 }
 
 message QueryParamsRequest {}
@@ -159,4 +165,41 @@ message QueryEntityStakeResponse {
   uint32 max_active_seats = 5;
   bool frozen = 6;
   string reason = 7;
+}
+
+// QueryCommissionBoundsRequest asks for the commission range in force.
+message QueryCommissionBoundsRequest {}
+
+// QueryCommissionBoundsResponse is the commission range and its code bounds.
+message QueryCommissionBoundsResponse {
+  // min_commission_rate is the floor, x/staking's own parameter.
+  string min_commission_rate = 1 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // max_commission_rate is the ceiling, x/stakeengine's parameter.
+  string max_commission_rate = 2 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // floor_limit is the highest floor governance may set; the floor is also
+  // never above the ceiling.
+  string floor_limit = 3 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // ceiling_min and ceiling_max are the range governance may set the ceiling in.
+  string ceiling_min = 4 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  string ceiling_max = 5 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
 }

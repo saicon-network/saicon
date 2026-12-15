@@ -5,7 +5,7 @@ Related: [ADR-0006](ADR-0006-smart-contracts-cosmwasm.md) (smart-contract layer)
 
 ## Context
 
-SAiCoN is a **Layer-1** — "there is no retreat": every on-chain action consumes gas and grows
+SAICON is a **Layer-1** — "there is no retreat": every on-chain action consumes gas and grows
 state. If every feature (KPIs, scoring, DAO, analytics) runs as on-chain logic — and especially
 if it runs through a smart-contract VM — cost compounds quickly and the chain stops being cheap.
 

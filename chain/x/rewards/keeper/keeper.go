@@ -49,6 +49,15 @@ type Keeper struct {
 	complianceKeeper        types.ComplianceKeeper
 	stakeengineKeeper       types.StakeengineKeeper
 	distributionKeeper      types.DistributionKeeper
+	// consensusSet is x/selection's ledger; nil counts every bonded validator
+	// as in the consensus set.
+	consensusSet types.ConsensusSetReader
+}
+
+// WithConsensusSet returns the keeper reading the consensus set from r.
+func (k Keeper) WithConsensusSet(r types.ConsensusSetReader) Keeper {
+	k.consensusSet = r
+	return k
 }
 
 func NewKeeper(

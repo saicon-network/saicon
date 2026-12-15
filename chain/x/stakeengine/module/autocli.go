@@ -51,6 +51,11 @@ func (am AppModule) AutoCLIOptions() *autocliv1.ModuleOptions {
 					Short:          "Shows an attested entity's aggregate stake, its cap and its active seats",
 					PositionalArgs: []*autocliv1.PositionalArgDescriptor{{ProtoField: "entity_id"}},
 				},
+				{
+					RpcMethod: "CommissionBounds",
+					Use:       "commission-bounds",
+					Short:     "Shows the commission floor and ceiling every validator's rate lies within, and the limits governance moves them in",
+				},
 			},
 		},
 		Tx: &autocliv1.ServiceCommandDescriptor{

@@ -31,6 +31,202 @@ var _ = math.Inf
 // proto package needs to be updated.
 const _ = proto.GoGoProtoPackageIsVersion3 // please upgrade the proto package
 
+// QueryPendingExitsRequest is the request for Query/PendingExits.
+type QueryPendingExitsRequest struct {
+	Pagination *query.PageRequest `protobuf:"bytes,1,opt,name=pagination,proto3" json:"pagination,omitempty"`
+}
+
+func (m *QueryPendingExitsRequest) Reset()         { *m = QueryPendingExitsRequest{} }
+func (m *QueryPendingExitsRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryPendingExitsRequest) ProtoMessage()    {}
+func (*QueryPendingExitsRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_802520b8a8da6047, []int{0}
+}
+func (m *QueryPendingExitsRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryPendingExitsRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryPendingExitsRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryPendingExitsRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryPendingExitsRequest.Merge(m, src)
+}
+func (m *QueryPendingExitsRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryPendingExitsRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryPendingExitsRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryPendingExitsRequest proto.InternalMessageInfo
+
+func (m *QueryPendingExitsRequest) GetPagination() *query.PageRequest {
+	if m != nil {
+		return m.Pagination
+	}
+	return nil
+}
+
+// QueryPendingExitsResponse is the response for Query/PendingExits.
+type QueryPendingExitsResponse struct {
+	Validators []ValidatorMetadata `protobuf:"bytes,1,rep,name=validators,proto3" json:"validators"`
+	Pagination *query.PageResponse `protobuf:"bytes,2,opt,name=pagination,proto3" json:"pagination,omitempty"`
+}
+
+func (m *QueryPendingExitsResponse) Reset()         { *m = QueryPendingExitsResponse{} }
+func (m *QueryPendingExitsResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryPendingExitsResponse) ProtoMessage()    {}
+func (*QueryPendingExitsResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_802520b8a8da6047, []int{1}
+}
+func (m *QueryPendingExitsResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryPendingExitsResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryPendingExitsResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryPendingExitsResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryPendingExitsResponse.Merge(m, src)
+}
+func (m *QueryPendingExitsResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryPendingExitsResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryPendingExitsResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryPendingExitsResponse proto.InternalMessageInfo
+
+func (m *QueryPendingExitsResponse) GetValidators() []ValidatorMetadata {
+	if m != nil {
+		return m.Validators
+	}
+	return nil
+}
+
+func (m *QueryPendingExitsResponse) GetPagination() *query.PageResponse {
+	if m != nil {
+		return m.Pagination
+	}
+	return nil
+}
+
+// QueryHeldExitsRequest is the request for Query/HeldExits.
+type QueryHeldExitsRequest struct {
+	Pagination *query.PageRequest `protobuf:"bytes,1,opt,name=pagination,proto3" json:"pagination,omitempty"`
+}
+
+func (m *QueryHeldExitsRequest) Reset()         { *m = QueryHeldExitsRequest{} }
+func (m *QueryHeldExitsRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryHeldExitsRequest) ProtoMessage()    {}
+func (*QueryHeldExitsRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_802520b8a8da6047, []int{2}
+}
+func (m *QueryHeldExitsRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryHeldExitsRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryHeldExitsRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryHeldExitsRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryHeldExitsRequest.Merge(m, src)
+}
+func (m *QueryHeldExitsRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryHeldExitsRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryHeldExitsRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryHeldExitsRequest proto.InternalMessageInfo
+
+func (m *QueryHeldExitsRequest) GetPagination() *query.PageRequest {
+	if m != nil {
+		return m.Pagination
+	}
+	return nil
+}
+
+// QueryHeldExitsResponse is the response for Query/HeldExits.
+type QueryHeldExitsResponse struct {
+	Validators []ValidatorMetadata `protobuf:"bytes,1,rep,name=validators,proto3" json:"validators"`
+	Pagination *query.PageResponse `protobuf:"bytes,2,opt,name=pagination,proto3" json:"pagination,omitempty"`
+}
+
+func (m *QueryHeldExitsResponse) Reset()         { *m = QueryHeldExitsResponse{} }
+func (m *QueryHeldExitsResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryHeldExitsResponse) ProtoMessage()    {}
+func (*QueryHeldExitsResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_802520b8a8da6047, []int{3}
+}
+func (m *QueryHeldExitsResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryHeldExitsResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryHeldExitsResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryHeldExitsResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryHeldExitsResponse.Merge(m, src)
+}
+func (m *QueryHeldExitsResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryHeldExitsResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryHeldExitsResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryHeldExitsResponse proto.InternalMessageInfo
+
+func (m *QueryHeldExitsResponse) GetValidators() []ValidatorMetadata {
+	if m != nil {
+		return m.Validators
+	}
+	return nil
+}
+
+func (m *QueryHeldExitsResponse) GetPagination() *query.PageResponse {
+	if m != nil {
+		return m.Pagination
+	}
+	return nil
+}
+
 // QueryValidatorRequest is the request for Query/Validator.
 type QueryValidatorRequest struct {
 	ValidatorAddress string `protobuf:"bytes,1,opt,name=validator_address,json=validatorAddress,proto3" json:"validator_address,omitempty"`
@@ -40,7 +236,7 @@ func (m *QueryValidatorRequest) Reset()         { *m = QueryValidatorRequest{} }
 func (m *QueryValidatorRequest) String() string { return proto.CompactTextString(m) }
 func (*QueryValidatorRequest) ProtoMessage()    {}
 func (*QueryValidatorRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_802520b8a8da6047, []int{0}
+	return fileDescriptor_802520b8a8da6047, []int{4}
 }
 func (m *QueryValidatorRequest) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -85,7 +281,7 @@ func (m *QueryValidatorResponse) Reset()         { *m = QueryValidatorResponse{}
 func (m *QueryValidatorResponse) String() string { return proto.CompactTextString(m) }
 func (*QueryValidatorResponse) ProtoMessage()    {}
 func (*QueryValidatorResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_802520b8a8da6047, []int{1}
+	return fileDescriptor_802520b8a8da6047, []int{5}
 }
 func (m *QueryValidatorResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -132,7 +328,7 @@ func (m *QueryValidatorsRequest) Reset()         { *m = QueryValidatorsRequest{}
 func (m *QueryValidatorsRequest) String() string { return proto.CompactTextString(m) }
 func (*QueryValidatorsRequest) ProtoMessage()    {}
 func (*QueryValidatorsRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_802520b8a8da6047, []int{2}
+	return fileDescriptor_802520b8a8da6047, []int{6}
 }
 func (m *QueryValidatorsRequest) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -185,7 +381,7 @@ func (m *QueryValidatorsResponse) Reset()         { *m = QueryValidatorsResponse
 func (m *QueryValidatorsResponse) String() string { return proto.CompactTextString(m) }
 func (*QueryValidatorsResponse) ProtoMessage()    {}
 func (*QueryValidatorsResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_802520b8a8da6047, []int{3}
+	return fileDescriptor_802520b8a8da6047, []int{7}
 }
 func (m *QueryValidatorsResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -236,7 +432,7 @@ func (m *QueryParamsRequest) Reset()         { *m = QueryParamsRequest{} }
 func (m *QueryParamsRequest) String() string { return proto.CompactTextString(m) }
 func (*QueryParamsRequest) ProtoMessage()    {}
 func (*QueryParamsRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_802520b8a8da6047, []int{4}
+	return fileDescriptor_802520b8a8da6047, []int{8}
 }
 func (m *QueryParamsRequest) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -275,7 +471,7 @@ func (m *QueryParamsResponse) Reset()         { *m = QueryParamsResponse{} }
 func (m *QueryParamsResponse) String() string { return proto.CompactTextString(m) }
 func (*QueryParamsResponse) ProtoMessage()    {}
 func (*QueryParamsResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_802520b8a8da6047, []int{5}
+	return fileDescriptor_802520b8a8da6047, []int{9}
 }
 func (m *QueryParamsResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -312,6 +508,10 @@ func (m *QueryParamsResponse) GetParams() Params {
 }
 
 func init() {
+	proto.RegisterType((*QueryPendingExitsRequest)(nil), "chain.validatorregistry.v1.QueryPendingExitsRequest")
+	proto.RegisterType((*QueryPendingExitsResponse)(nil), "chain.validatorregistry.v1.QueryPendingExitsResponse")
+	proto.RegisterType((*QueryHeldExitsRequest)(nil), "chain.validatorregistry.v1.QueryHeldExitsRequest")
+	proto.RegisterType((*QueryHeldExitsResponse)(nil), "chain.validatorregistry.v1.QueryHeldExitsResponse")
 	proto.RegisterType((*QueryValidatorRequest)(nil), "chain.validatorregistry.v1.QueryValidatorRequest")
 	proto.RegisterType((*QueryValidatorResponse)(nil), "chain.validatorregistry.v1.QueryValidatorResponse")
 	proto.RegisterType((*QueryValidatorsRequest)(nil), "chain.validatorregistry.v1.QueryValidatorsRequest")
@@ -325,43 +525,50 @@ func init() {
 }
 
 var fileDescriptor_802520b8a8da6047 = []byte{
-	// 572 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x9c, 0x94, 0x41, 0x6b, 0x13, 0x41,
-	0x14, 0xc7, 0x33, 0xb5, 0x06, 0xf2, 0x54, 0xb0, 0x63, 0xd5, 0x12, 0x64, 0x95, 0x15, 0x5a, 0x6d,
-	0xc9, 0x0c, 0x49, 0xf1, 0x6e, 0xa3, 0x56, 0x3c, 0x08, 0x6d, 0x04, 0x0f, 0x45, 0x28, 0x93, 0x64,
-	0xdc, 0x0e, 0x4d, 0x76, 0xb6, 0x3b, 0x93, 0x68, 0x10, 0x2f, 0x82, 0x77, 0x41, 0xbc, 0xf9, 0x01,
-	0x3c, 0x78, 0xf0, 0xe6, 0xc9, 0x7b, 0x8f, 0x05, 0x2f, 0x9e, 0x44, 0x12, 0xc1, 0xaf, 0x21, 0x3b,
-	0x33, 0xd9, 0x34, 0x49, 0x4d, 0x1a, 0x2f, 0x61, 0x79, 0xf9, 0xbf, 0xff, 0xfb, 0xbd, 0x37, 0x6f,
-	0x06, 0x96, 0x6b, 0x7b, 0x4c, 0x84, 0xb4, 0xcd, 0x1a, 0xa2, 0xce, 0xb4, 0x8c, 0x63, 0x1e, 0x08,
-	0xa5, 0xe3, 0x0e, 0x6d, 0x17, 0xe9, 0x41, 0x8b, 0xc7, 0x1d, 0x12, 0xc5, 0x52, 0x4b, 0x9c, 0x37,
-	0x3a, 0x32, 0xa6, 0x23, 0xed, 0x62, 0x7e, 0x81, 0x35, 0x45, 0x28, 0xa9, 0xf9, 0xb5, 0xf2, 0xfc,
-	0xca, 0x04, 0xdb, 0x88, 0xc5, 0xac, 0xa9, 0x9c, 0x70, 0x52, 0x7d, 0xdd, 0x89, 0x78, 0x5f, 0xb7,
-	0x5a, 0x93, 0xaa, 0x29, 0x15, 0xad, 0x32, 0xc5, 0x2d, 0x18, 0x6d, 0x17, 0xab, 0x5c, 0xb3, 0xc4,
-	0x2f, 0x10, 0x21, 0xd3, 0x42, 0x86, 0x4e, 0xbb, 0x18, 0xc8, 0x40, 0x9a, 0x4f, 0x9a, 0x7c, 0xb9,
-	0xe8, 0xb5, 0x40, 0xca, 0xa0, 0xc1, 0x29, 0x8b, 0x04, 0x65, 0x61, 0x28, 0xb5, 0x49, 0x71, 0xfe,
-	0xfe, 0x7d, 0xb8, 0xbc, 0x9d, 0xb8, 0x3e, 0xed, 0x83, 0x54, 0xf8, 0x41, 0x8b, 0x2b, 0x8d, 0xd7,
-	0x60, 0x21, 0x85, 0xdb, 0x65, 0xf5, 0x7a, 0xcc, 0x95, 0x5a, 0x42, 0x37, 0xd0, 0xad, 0x5c, 0xe5,
-	0x62, 0xfa, 0xc7, 0x86, 0x8d, 0xfb, 0xfb, 0x70, 0x65, 0xd4, 0x45, 0x45, 0x32, 0x54, 0x1c, 0x6f,
-	0x43, 0x2e, 0x55, 0x9b, 0xf4, 0x73, 0xa5, 0x02, 0xf9, 0xf7, 0x4c, 0x49, 0xea, 0xf0, 0x98, 0x6b,
-	0x56, 0x67, 0x9a, 0x95, 0xe7, 0x0f, 0x7f, 0x5e, 0xcf, 0x54, 0x06, 0x2e, 0xfe, 0x5b, 0x34, 0x5a,
-	0x4d, 0xf5, 0xa1, 0x6f, 0xc2, 0x05, 0xa5, 0x99, 0x6e, 0xa9, 0xdd, 0xe7, 0xa2, 0xa1, 0x79, 0xec,
-	0x80, 0xcf, 0xdb, 0xe0, 0xa6, 0x89, 0xe1, 0x4d, 0x80, 0xc1, 0xe8, 0x96, 0xe6, 0x0c, 0xd3, 0x32,
-	0xb1, 0x73, 0x26, 0xc9, 0x9c, 0x89, 0x5d, 0x00, 0x37, 0x67, 0xb2, 0xc5, 0x02, 0xee, 0x0a, 0x54,
-	0x8e, 0x65, 0xfa, 0x5f, 0x11, 0x5c, 0x1d, 0xe3, 0x70, 0x6d, 0x3f, 0x01, 0x48, 0x81, 0x93, 0xb1,
-	0x9d, 0xf9, 0xdf, 0xbe, 0x8f, 0xd9, 0xe0, 0x87, 0x27, 0x80, 0xaf, 0x4c, 0x05, 0xb7, 0x44, 0x43,
-	0xe4, 0x8b, 0x80, 0x0d, 0xf8, 0x96, 0xd9, 0x48, 0xd7, 0x9b, 0xff, 0x0c, 0x2e, 0x0d, 0x45, 0x5d,
-	0x2b, 0x0f, 0x20, 0x6b, 0x37, 0xd7, 0x1d, 0x9f, 0x3f, 0xa9, 0x0d, 0x9b, 0x5b, 0xce, 0x25, 0xec,
-	0x9f, 0xfe, 0x7c, 0x59, 0x45, 0x15, 0x97, 0x5c, 0xfa, 0x30, 0x0f, 0x67, 0x8d, 0x3d, 0xfe, 0x88,
-	0x20, 0x6b, 0x75, 0x98, 0x4c, 0xf2, 0x1a, 0x47, 0xcc, 0xd3, 0x53, 0xeb, 0x2d, 0xbc, 0x5f, 0x7c,
-	0xf3, 0xfd, 0xf7, 0xfb, 0xb9, 0x35, 0x7c, 0x9b, 0x2a, 0x26, 0x6a, 0x32, 0xa4, 0x53, 0xef, 0x27,
-	0xfe, 0x86, 0x20, 0x97, 0x9e, 0x06, 0x2e, 0x4e, 0xad, 0x38, 0x7a, 0x73, 0xf2, 0xa5, 0x59, 0x52,
-	0x1c, 0xe7, 0x23, 0xc3, 0x79, 0x0f, 0x6f, 0x9c, 0x82, 0x73, 0xb0, 0x11, 0xf4, 0xd5, 0xd8, 0x15,
-	0x7d, 0x8d, 0x3f, 0x23, 0x80, 0xc1, 0x46, 0xe2, 0x19, 0x68, 0xd2, 0x31, 0xaf, 0xcf, 0x94, 0xe3,
-	0x5a, 0xb8, 0x63, 0x5a, 0xa0, 0xb8, 0x30, 0x53, 0x0b, 0xe5, 0x9d, 0xc3, 0xae, 0x87, 0x8e, 0xba,
-	0x1e, 0xfa, 0xd5, 0xf5, 0xd0, 0xbb, 0x9e, 0x97, 0x39, 0xea, 0x79, 0x99, 0x1f, 0x3d, 0x2f, 0xb3,
-	0x73, 0x37, 0x10, 0x7a, 0xaf, 0x55, 0x25, 0x35, 0xd9, 0x74, 0x96, 0x85, 0x90, 0xeb, 0x17, 0x32,
-	0xde, 0x1f, 0xae, 0xf0, 0xf2, 0x84, 0x1a, 0xe6, 0x09, 0xad, 0x66, 0xcd, 0x1b, 0xb7, 0xfe, 0x37,
-	0x00, 0x00, 0xff, 0xff, 0x6e, 0x08, 0x2a, 0x69, 0xed, 0x05, 0x00, 0x00,
+	// 687 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xd4, 0x96, 0x41, 0x6b, 0x13, 0x41,
+	0x14, 0xc7, 0x33, 0x55, 0x03, 0x79, 0xad, 0x60, 0xc7, 0x5a, 0xeb, 0x22, 0xb1, 0xac, 0xd0, 0xd6,
+	0x96, 0xee, 0x98, 0xd4, 0x82, 0x47, 0x5b, 0x6d, 0xd5, 0x83, 0xd0, 0x46, 0xf0, 0x50, 0x84, 0x32,
+	0xc9, 0x8e, 0xdb, 0xa1, 0xc9, 0x4e, 0xba, 0x33, 0x89, 0x2d, 0xe2, 0x45, 0xf0, 0x2e, 0x78, 0xf5,
+	0x03, 0x28, 0x78, 0xf0, 0xa2, 0xe2, 0xc1, 0x7b, 0x8f, 0x05, 0x2f, 0x9e, 0x44, 0x5a, 0xc1, 0xcf,
+	0xe0, 0x4d, 0x32, 0x33, 0xdd, 0x36, 0x49, 0x4d, 0xb2, 0x05, 0x0f, 0xbd, 0x84, 0xe5, 0xe5, 0xbd,
+	0xff, 0xfb, 0xbd, 0xff, 0xdb, 0x9d, 0x5d, 0x18, 0x2b, 0xad, 0x51, 0x1e, 0x92, 0x3a, 0x2d, 0x73,
+	0x9f, 0x2a, 0x11, 0x45, 0x2c, 0xe0, 0x52, 0x45, 0x5b, 0xa4, 0x9e, 0x23, 0x1b, 0x35, 0x16, 0x6d,
+	0x79, 0xd5, 0x48, 0x28, 0x81, 0x1d, 0x9d, 0xe7, 0xb5, 0xe5, 0x79, 0xf5, 0x9c, 0x33, 0x48, 0x2b,
+	0x3c, 0x14, 0x44, 0xff, 0x9a, 0x74, 0x67, 0xbc, 0x83, 0x6c, 0x95, 0x46, 0xb4, 0x22, 0x6d, 0x62,
+	0xa7, 0xfe, 0x6a, 0xab, 0xca, 0xf6, 0xf3, 0x26, 0x4b, 0x42, 0x56, 0x84, 0x24, 0x45, 0x2a, 0x99,
+	0x01, 0x23, 0xf5, 0x5c, 0x91, 0x29, 0xda, 0xd0, 0x0b, 0x78, 0x48, 0x15, 0x17, 0xa1, 0xcd, 0x1d,
+	0x0a, 0x44, 0x20, 0xf4, 0x25, 0x69, 0x5c, 0xd9, 0xe8, 0xe5, 0x40, 0x88, 0xa0, 0xcc, 0x08, 0xad,
+	0x72, 0x42, 0xc3, 0x50, 0x28, 0x5d, 0x62, 0xf5, 0xdd, 0x22, 0x8c, 0x2c, 0x37, 0x54, 0x97, 0x58,
+	0xe8, 0xf3, 0x30, 0x58, 0xd8, 0xe4, 0x4a, 0x16, 0xd8, 0x46, 0x8d, 0x49, 0x85, 0x17, 0x01, 0x0e,
+	0x7a, 0x8c, 0xa0, 0x51, 0x34, 0xd1, 0x9f, 0x1f, 0xf3, 0x0c, 0x90, 0xd7, 0x00, 0xf2, 0x8c, 0x53,
+	0x16, 0xc8, 0x5b, 0xa2, 0x01, 0xb3, 0xb5, 0x85, 0x43, 0x95, 0xee, 0x17, 0x04, 0x97, 0x8e, 0x68,
+	0x22, 0xab, 0x22, 0x94, 0x0c, 0x3f, 0x04, 0x88, 0x5d, 0x90, 0x23, 0x68, 0xf4, 0xd4, 0x44, 0x7f,
+	0x7e, 0xda, 0xfb, 0xb7, 0xed, 0xde, 0xa3, 0xfd, 0xe0, 0x03, 0xa6, 0xa8, 0x4f, 0x15, 0x9d, 0x3f,
+	0xbd, 0xfd, 0xe3, 0x4a, 0xaa, 0x70, 0x48, 0x06, 0xdf, 0x6d, 0x42, 0xef, 0xd3, 0xe8, 0xe3, 0x5d,
+	0xd1, 0x0d, 0x51, 0x13, 0xfb, 0x2a, 0x5c, 0xd0, 0xe8, 0xf7, 0x58, 0xd9, 0xff, 0x2f, 0xe6, 0x7c,
+	0x42, 0x30, 0xdc, 0xda, 0xe1, 0x44, 0x38, 0x73, 0xc7, 0x3a, 0x13, 0x37, 0xdd, 0x77, 0x66, 0x0a,
+	0x06, 0xe3, 0x7e, 0xab, 0xd4, 0xf7, 0x23, 0x26, 0xa5, 0x36, 0x28, 0x53, 0x38, 0x17, 0xff, 0x31,
+	0x67, 0xe2, 0xee, 0x3a, 0x0c, 0xb7, 0xaa, 0xd8, 0xe9, 0x97, 0x21, 0x13, 0x67, 0x5b, 0x7f, 0x8f,
+	0x35, 0xfc, 0x81, 0x8a, 0xfb, 0x12, 0xb5, 0x76, 0x8b, 0xd7, 0x79, 0x15, 0xce, 0x4a, 0x45, 0x55,
+	0x4d, 0xae, 0x3e, 0xe1, 0x65, 0xc5, 0x22, 0x0b, 0x3c, 0x60, 0x82, 0x8b, 0x3a, 0x86, 0x17, 0x8f,
+	0xf0, 0xee, 0x38, 0x3b, 0xff, 0x8c, 0xe0, 0x62, 0x1b, 0xc7, 0x89, 0x58, 0xfa, 0x10, 0x60, 0xf3,
+	0x24, 0xeb, 0xb3, 0xcc, 0xce, 0xe6, 0x3e, 0x86, 0xf3, 0x4d, 0x51, 0x3b, 0xca, 0x02, 0xa4, 0xcd,
+	0x99, 0x67, 0xd7, 0xe7, 0x76, 0x1a, 0xc3, 0xd4, 0xce, 0x67, 0x1a, 0xec, 0x6f, 0x7f, 0x7f, 0x98,
+	0x44, 0x05, 0x5b, 0x9c, 0xff, 0x93, 0x86, 0x33, 0x5a, 0x1e, 0xbf, 0x41, 0x90, 0x36, 0x79, 0xd8,
+	0xeb, 0xa4, 0xd5, 0x8e, 0xe8, 0x90, 0x9e, 0xf3, 0x0d, 0xbc, 0x9b, 0x7b, 0xf1, 0xed, 0xd7, 0xeb,
+	0xbe, 0x29, 0x7c, 0x8d, 0x48, 0xca, 0x4b, 0x22, 0x24, 0x5d, 0x4f, 0x76, 0xfc, 0x15, 0x41, 0x26,
+	0xde, 0x06, 0xce, 0x75, 0xed, 0xd8, 0xfa, 0xe4, 0x38, 0xf9, 0x24, 0x25, 0x96, 0xf3, 0xbe, 0xe6,
+	0xbc, 0x8d, 0xe7, 0x7a, 0xe0, 0x8c, 0x83, 0x92, 0x3c, 0x6b, 0x7b, 0x44, 0x9f, 0xe3, 0xf7, 0x08,
+	0xe0, 0xe0, 0x8e, 0xc4, 0x09, 0x68, 0x62, 0x9b, 0x67, 0x12, 0xd5, 0xd8, 0x11, 0x66, 0xf5, 0x08,
+	0x04, 0x4f, 0x27, 0x1a, 0x01, 0x7f, 0x44, 0x30, 0x70, 0xf8, 0x8d, 0x82, 0x6f, 0x74, 0xdf, 0x71,
+	0xfb, 0x5b, 0xce, 0x99, 0x4d, 0x58, 0x65, 0xa1, 0x6f, 0x6a, 0xe8, 0x3c, 0xbe, 0xde, 0x03, 0x34,
+	0x6b, 0x54, 0x92, 0xaa, 0x91, 0xc1, 0xef, 0x10, 0x64, 0xe2, 0xc3, 0xbe, 0x87, 0xdb, 0xa4, 0xf5,
+	0xd5, 0xe3, 0xe4, 0x93, 0x94, 0x1c, 0xc3, 0x63, 0x83, 0xbb, 0xc6, 0xca, 0xfe, 0xfc, 0xca, 0xf6,
+	0x6e, 0x16, 0xed, 0xec, 0x66, 0xd1, 0xcf, 0xdd, 0x2c, 0x7a, 0xb5, 0x97, 0x4d, 0xed, 0xec, 0x65,
+	0x53, 0xdf, 0xf7, 0xb2, 0xa9, 0x95, 0x5b, 0x01, 0x57, 0x6b, 0xb5, 0xa2, 0x57, 0x12, 0x15, 0x2b,
+	0x39, 0x1d, 0x32, 0xf5, 0x54, 0x44, 0xeb, 0xcd, 0x1d, 0x36, 0x8f, 0xe8, 0xa1, 0x3f, 0x70, 0x8a,
+	0x69, 0xfd, 0x05, 0x32, 0xf3, 0x77, 0x00, 0xa7, 0x07, 0x93, 0xb6, 0x8b, 0x09, 0x00, 0x00,
 }
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -382,6 +589,13 @@ type QueryClient interface {
 	Validator(ctx context.Context, in *QueryValidatorRequest, opts ...grpc.CallOption) (*QueryValidatorResponse, error)
 	// Validators lists validator metadata, optionally filtered by status.
 	Validators(ctx context.Context, in *QueryValidatorsRequest, opts ...grpc.CallOption) (*QueryValidatorsResponse, error)
+	// PendingExits lists the validators whose exit is requested and not yet
+	// effective, in the order the epoch boundary processes them.
+	PendingExits(ctx context.Context, in *QueryPendingExitsRequest, opts ...grpc.CallOption) (*QueryPendingExitsResponse, error)
+	// HeldExits lists the validators whose exit has taken effect and whose
+	// operator's own stake is held until its return time (T0 + 50 days), in
+	// return-time order.
+	HeldExits(ctx context.Context, in *QueryHeldExitsRequest, opts ...grpc.CallOption) (*QueryHeldExitsResponse, error)
 }
 
 type queryClient struct {
@@ -419,6 +633,24 @@ func (c *queryClient) Validators(ctx context.Context, in *QueryValidatorsRequest
 	return out, nil
 }
 
+func (c *queryClient) PendingExits(ctx context.Context, in *QueryPendingExitsRequest, opts ...grpc.CallOption) (*QueryPendingExitsResponse, error) {
+	out := new(QueryPendingExitsResponse)
+	err := c.cc.Invoke(ctx, "/chain.validatorregistry.v1.Query/PendingExits", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) HeldExits(ctx context.Context, in *QueryHeldExitsRequest, opts ...grpc.CallOption) (*QueryHeldExitsResponse, error) {
+	out := new(QueryHeldExitsResponse)
+	err := c.cc.Invoke(ctx, "/chain.validatorregistry.v1.Query/HeldExits", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // QueryServer is the server API for Query service.
 type QueryServer interface {
 	// Parameters queries the parameters of the module.
@@ -427,6 +659,13 @@ type QueryServer interface {
 	Validator(context.Context, *QueryValidatorRequest) (*QueryValidatorResponse, error)
 	// Validators lists validator metadata, optionally filtered by status.
 	Validators(context.Context, *QueryValidatorsRequest) (*QueryValidatorsResponse, error)
+	// PendingExits lists the validators whose exit is requested and not yet
+	// effective, in the order the epoch boundary processes them.
+	PendingExits(context.Context, *QueryPendingExitsRequest) (*QueryPendingExitsResponse, error)
+	// HeldExits lists the validators whose exit has taken effect and whose
+	// operator's own stake is held until its return time (T0 + 50 days), in
+	// return-time order.
+	HeldExits(context.Context, *QueryHeldExitsRequest) (*QueryHeldExitsResponse, error)
 }
 
 // UnimplementedQueryServer can be embedded to have forward compatible implementations.
@@ -441,6 +680,12 @@ func (*UnimplementedQueryServer) Validator(ctx context.Context, req *QueryValida
 }
 func (*UnimplementedQueryServer) Validators(ctx context.Context, req *QueryValidatorsRequest) (*QueryValidatorsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Validators not implemented")
+}
+func (*UnimplementedQueryServer) PendingExits(ctx context.Context, req *QueryPendingExitsRequest) (*QueryPendingExitsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PendingExits not implemented")
+}
+func (*UnimplementedQueryServer) HeldExits(ctx context.Context, req *QueryHeldExitsRequest) (*QueryHeldExitsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method HeldExits not implemented")
 }
 
 func RegisterQueryServer(s grpc1.Server, srv QueryServer) {
@@ -501,6 +746,42 @@ func _Query_Validators_Handler(srv interface{}, ctx context.Context, dec func(in
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Query_PendingExits_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryPendingExitsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).PendingExits(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/chain.validatorregistry.v1.Query/PendingExits",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).PendingExits(ctx, req.(*QueryPendingExitsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_HeldExits_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryHeldExitsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).HeldExits(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/chain.validatorregistry.v1.Query/HeldExits",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).HeldExits(ctx, req.(*QueryHeldExitsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 var Query_serviceDesc = _Query_serviceDesc
 var _Query_serviceDesc = grpc.ServiceDesc{
 	ServiceName: "chain.validatorregistry.v1.Query",
@@ -518,9 +799,185 @@ var _Query_serviceDesc = grpc.ServiceDesc{
 			MethodName: "Validators",
 			Handler:    _Query_Validators_Handler,
 		},
+		{
+			MethodName: "PendingExits",
+			Handler:    _Query_PendingExits_Handler,
+		},
+		{
+			MethodName: "HeldExits",
+			Handler:    _Query_HeldExits_Handler,
+		},
 	},
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "chain/validatorregistry/v1/query.proto",
+}
+
+func (m *QueryPendingExitsRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryPendingExitsRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryPendingExitsRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.Pagination != nil {
+		{
+			size, err := m.Pagination.MarshalToSizedBuffer(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = encodeVarintQuery(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryPendingExitsResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryPendingExitsResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryPendingExitsResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.Pagination != nil {
+		{
+			size, err := m.Pagination.MarshalToSizedBuffer(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = encodeVarintQuery(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Validators) > 0 {
+		for iNdEx := len(m.Validators) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.Validators[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintQuery(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryHeldExitsRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryHeldExitsRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryHeldExitsRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.Pagination != nil {
+		{
+			size, err := m.Pagination.MarshalToSizedBuffer(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = encodeVarintQuery(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryHeldExitsResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryHeldExitsResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryHeldExitsResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.Pagination != nil {
+		{
+			size, err := m.Pagination.MarshalToSizedBuffer(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = encodeVarintQuery(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Validators) > 0 {
+		for iNdEx := len(m.Validators) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.Validators[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintQuery(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
 }
 
 func (m *QueryValidatorRequest) Marshal() (dAtA []byte, err error) {
@@ -744,6 +1201,70 @@ func encodeVarintQuery(dAtA []byte, offset int, v uint64) int {
 	dAtA[offset] = uint8(v)
 	return base
 }
+func (m *QueryPendingExitsRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Pagination != nil {
+		l = m.Pagination.Size()
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryPendingExitsResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if len(m.Validators) > 0 {
+		for _, e := range m.Validators {
+			l = e.Size()
+			n += 1 + l + sovQuery(uint64(l))
+		}
+	}
+	if m.Pagination != nil {
+		l = m.Pagination.Size()
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryHeldExitsRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Pagination != nil {
+		l = m.Pagination.Size()
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryHeldExitsResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if len(m.Validators) > 0 {
+		for _, e := range m.Validators {
+			l = e.Size()
+			n += 1 + l + sovQuery(uint64(l))
+		}
+	}
+	if m.Pagination != nil {
+		l = m.Pagination.Size()
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
 func (m *QueryValidatorRequest) Size() (n int) {
 	if m == nil {
 		return 0
@@ -829,6 +1350,418 @@ func sovQuery(x uint64) (n int) {
 }
 func sozQuery(x uint64) (n int) {
 	return sovQuery(uint64((x << 1) ^ uint64((int64(x) >> 63))))
+}
+func (m *QueryPendingExitsRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryPendingExitsRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryPendingExitsRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Pagination", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Pagination == nil {
+				m.Pagination = &query.PageRequest{}
+			}
+			if err := m.Pagination.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryPendingExitsResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryPendingExitsResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryPendingExitsResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Validators", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Validators = append(m.Validators, ValidatorMetadata{})
+			if err := m.Validators[len(m.Validators)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Pagination", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Pagination == nil {
+				m.Pagination = &query.PageResponse{}
+			}
+			if err := m.Pagination.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryHeldExitsRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryHeldExitsRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryHeldExitsRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Pagination", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Pagination == nil {
+				m.Pagination = &query.PageRequest{}
+			}
+			if err := m.Pagination.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryHeldExitsResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryHeldExitsResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryHeldExitsResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Validators", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Validators = append(m.Validators, ValidatorMetadata{})
+			if err := m.Validators[len(m.Validators)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Pagination", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Pagination == nil {
+				m.Pagination = &query.PageResponse{}
+			}
+			if err := m.Pagination.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
 }
 func (m *QueryValidatorRequest) Unmarshal(dAtA []byte) error {
 	l := len(dAtA)

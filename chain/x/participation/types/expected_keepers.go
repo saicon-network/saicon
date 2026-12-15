@@ -32,6 +32,23 @@ type StakingKeeper interface {
 	GetValidatorByConsAddr(ctx context.Context, consAddr sdk.ConsAddress) (stakingtypes.Validator, error)
 }
 
+// GovKeeper is the read-only view of x/gov the governance signal needs (PS v2,
+// S11). keeper.NewGovView adapts the x/gov keeper to it.
+type GovKeeper interface {
+	// InVotingPeriod reports whether the proposal is in its voting period now.
+	InVotingPeriod(ctx context.Context, proposalID uint64) (bool, error)
+	// ProposalExists reports whether x/gov still holds the proposal: a
+	// cancelled proposal is deleted, a tallied one is kept.
+	ProposalExists(ctx context.Context, proposalID uint64) (bool, error)
+	// VotingPeriodProposalIDs is every proposal in its voting period now,
+	// ascending.
+	VotingPeriodProposalIDs(ctx context.Context) ([]uint64, error)
+	// HasVote reports whether x/gov holds a vote by voter on the proposal. A
+	// tally deletes every vote, the expedited one included, which can leave
+	// the proposal in its voting period as a regular one.
+	HasVote(ctx context.Context, proposalID uint64, voter sdk.AccAddress) (bool, error)
+}
+
 // AuthKeeper defines the expected interface for the Auth module.
 type AuthKeeper interface {
 	AddressCodec() address.Codec
@@ -49,4 +66,11 @@ type BankKeeper interface {
 type ParamSubspace interface {
 	Get(context.Context, []byte, interface{})
 	Set(context.Context, []byte, interface{})
+}
+
+// ConsensusSetReader reports whether CometBFT holds a validator: x/selection's
+// ledger from v0.12.0 (S11 design R4). A bonded validator outside the
+// consensus set signs nothing, so it is not scored.
+type ConsensusSetReader interface {
+	InConsensusSet(ctx context.Context, val sdk.ValAddress) (bool, error)
 }

@@ -44,6 +44,19 @@ const UpgradeV0100 = "v0.10.0"
 // What S10 checks after the migrations is in upgrades_s10.go.
 const UpgradeV0110 = "v0.11.0"
 
+// UpgradeV0120 is the S11 release, one in-place upgrade (applyV0120):
+//   - validator exit (ADR-0017): no lock-up for a new validator, an exit by
+//     request that takes effect at the epoch boundary, and the exiting
+//     operator's own stake returned 50 days after it; x/validatorregistry's
+//     1 -> 2 migration is a no-op (the exit record is a new optional field)
+//     and a legacy lock-up keeps its recorded expiry;
+//   - commission bounds (ADR-0013): a 5% floor and a 20% ceiling;
+//   - Participation Score v2 (ADR-0009): x/participation goes to consensus
+//     version 3;
+//   - active-set selection (ADR-0008): the new x/selection module, whose store
+//     the v0.12.0 store loader adds (storeUpgradesV0120).
+const UpgradeV0120 = "v0.12.0"
+
 // legacyAttestationDomain prefixes the fixed attestation hash every legacy
 // entity carries: the hash of a sentence nobody signed, so it names the upgrade
 // and the validator and nothing else (spec J12).
@@ -57,6 +70,12 @@ const legacyDisplayNameFallback = "legacy validator"
 // x/randomness's.
 func storeUpgradesV0100() *storetypes.StoreUpgrades {
 	return &storetypes.StoreUpgrades{Added: []string{entityregistrytypes.StoreKey, randomnesstypes.StoreKey}}
+}
+
+// storeUpgradesV0120 lists the stores v0.12.0 adds: x/selection's. No other
+// S11 area adds a store.
+func storeUpgradesV0120() *storetypes.StoreUpgrades {
+	return &storetypes.StoreUpgrades{Added: storeUpgradesV0120Selection()}
 }
 
 // registerUpgrades must run before app.Load: the store loader decides which
@@ -83,12 +102,20 @@ func (app *App) registerUpgrades() {
 			return vm, nil
 		})
 
+	app.UpgradeKeeper.SetUpgradeHandler(UpgradeV0120,
+		func(ctx context.Context, _ upgradetypes.Plan, fromVM module.VersionMap) (module.VersionMap, error) {
+			return applyV0120(ctx, app, fromVM)
+		})
+
 	info, err := app.UpgradeKeeper.ReadUpgradeInfoFromDisk()
 	if err != nil {
 		panic(fmt.Errorf("reading upgrade info: %w", err))
 	}
 	if info.Name == UpgradeV0100 && !app.UpgradeKeeper.IsSkipHeight(info.Height) {
 		app.SetStoreLoader(upgradetypes.UpgradeStoreLoader(info.Height, storeUpgradesV0100()))
+	}
+	if info.Name == UpgradeV0120 && !app.UpgradeKeeper.IsSkipHeight(info.Height) {
+		app.SetStoreLoader(upgradetypes.UpgradeStoreLoader(info.Height, storeUpgradesV0120()))
 	}
 }
 
@@ -413,4 +440,75 @@ func legacyDisplayName(moniker string) string {
 		return legacyDisplayNameFallback
 	}
 	return name
+}
+
+// applyV0120 is the whole v0.12.0 upgrade. Every area of the release
+// contributes one step, in its own upgradeV0120<Area>(ctx, app) error, and the
+// order is fixed:
+//
+//  1. upgradeV0120Commission, first: until it writes the commission ceiling,
+//     the stored x/stakeengine params carry none and fail Validate(), so no
+//     step that validates the whole stakeengine params may run before it.
+//  2. RunMigrations: x/validatorregistry 1 -> 2 (no-op), x/participation
+//     2 -> 3 (writes the PS v2 defaults), and x/selection, new, from its
+//     default genesis (min_seats 4).
+//  3. upgradeV0120PS, after the migrations: Migrate2to3 writes the defaults
+//     unconditionally and would override its values if they ever differed.
+//  4. upgradeV0120Selection, after the migrations: it replaces the default
+//     genesis's params (min_seats 1 for the one-validator DevNet), starts in
+//     stock mode with the mirror equal to the set CometBFT holds, and seeds
+//     the stock-power history. Without it every selection step fails and
+//     CometBFT's set is frozen.
+//
+// The validator exit changes no state; its part only logs the lock-ups that
+// keep running. Any error halts the upgrade.
+func applyV0120(ctx context.Context, app *App, fromVM module.VersionMap) (module.VersionMap, error) {
+	sdkCtx := sdk.UnwrapSDKContext(ctx)
+	// Before RunMigrations by rule, but not load-bearing today and held by no
+	// test: none of the v0.12.0 migrations (x/validatorregistry 1 -> 2 is a
+	// no-op, x/participation 2 -> 3 writes its own params, x/selection's
+	// InitGenesis its own state) reads x/stakeengine's params or a commission
+	// rate. Before moving this step, check that no migration validates the whole
+	// stakeengine params, which fail until this step writes the ceiling.
+	if err := upgradeV0120Commission(sdkCtx, app); err != nil {
+		return nil, err
+	}
+	vm, err := app.ModuleManager.RunMigrations(ctx, app.Configurator(), fromVM)
+	if err != nil {
+		return nil, err
+	}
+	if err := upgradeV0120PS(sdkCtx, app); err != nil {
+		return nil, err
+	}
+	if err := upgradeV0120Selection(sdkCtx, app); err != nil {
+		return nil, err
+	}
+	logRunningLocks(sdkCtx, app.ValidatorregistryKeeper)
+	return vm, nil
+}
+
+// logRunningLocks records, at the v0.12.0 upgrade, how many validators still
+// carry a running self-stake lock-up and when each expires: the legacy locks
+// keep their recorded expiry (ADR-0017). It writes nothing; a read error is
+// logged, never returned — the record is for the operators, not for consensus.
+func logRunningLocks(ctx sdk.Context, vr validatorregistrykeeper.Keeper) {
+	logger := ctx.Logger()
+	var locked []string
+	err := vr.IterateValidatorMetadata(ctx, func(addr sdk.ValAddress, _ vrtypes.ValidatorMetadata) bool {
+		on, until, err := vr.SelfStakeLockup(ctx, addr)
+		if err != nil {
+			logger.Error("v0.12.0: lock-up not readable", "validator", addr.String(), "error", err)
+			return false
+		}
+		if on {
+			locked = append(locked, addr.String()+" until "+until.UTC().Format(time.RFC3339))
+		}
+		return false
+	})
+	if err != nil {
+		logger.Error("v0.12.0: validator records not readable", "error", err)
+		return
+	}
+	logger.Info("v0.12.0: running self-stake lock-ups keep their recorded expiry",
+		"count", len(locked), "locks", strings.Join(locked, "; "))
 }

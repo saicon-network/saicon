@@ -50,6 +50,14 @@ type Keeper struct {
 	evidence                types.EvidenceReader
 	entityKeeper            types.EntityregistryKeeper
 	window                  types.SlashWindowKeeper
+	// stakePower is x/selection's ledger; nil keeps the reported power.
+	stakePower types.StakePowerReader
+}
+
+// WithStakePower returns the keeper converting offence powers with r.
+func (k Keeper) WithStakePower(r types.StakePowerReader) Keeper {
+	k.stakePower = r
+	return k
 }
 
 func NewKeeper(

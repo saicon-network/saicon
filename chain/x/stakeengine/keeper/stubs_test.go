@@ -23,6 +23,7 @@ import (
 	participationtypes "github.com/saicon-network/saicon/chain/x/participation/types"
 	"github.com/saicon-network/saicon/chain/x/stakeengine/keeper"
 	"github.com/saicon-network/saicon/chain/x/stakeengine/types"
+	vrkeeper "github.com/saicon-network/saicon/chain/x/validatorregistry/keeper"
 	vrtypes "github.com/saicon-network/saicon/chain/x/validatorregistry/types"
 )
 
@@ -121,6 +122,8 @@ type stubStaking struct {
 	delegations  map[string][]stakingtypes.Delegation // key: string(delegator bytes)
 	ubds         map[string][]stakingtypes.UnbondingDelegation
 	failDelegate bool // Delegate fails, before mutating any staking state
+	// minCommission is x/staking's min_commission_rate, the commission floor.
+	minCommission math.LegacyDec
 }
 
 func newStaking(bank *stubBank) *stubStaking {
@@ -130,6 +133,8 @@ func newStaking(bank *stubBank) *stubStaking {
 		validators:  map[string]stakingtypes.Validator{},
 		delegations: map[string][]stakingtypes.Delegation{},
 		ubds:        map[string][]stakingtypes.UnbondingDelegation{},
+
+		minCommission: math.LegacyZeroDec(),
 	}
 }
 
@@ -141,6 +146,8 @@ func (s *stubStaking) addValidator(v sdk.ValAddress, tokens math.Int) {
 		Tokens:          tokens,
 		DelegatorShares: math.LegacyNewDecFromInt(tokens),
 		Status:          stakingtypes.Bonded,
+		Commission: stakingtypes.NewCommission(math.LegacyNewDecWithPrec(10, 2),
+			math.LegacyNewDecWithPrec(20, 2), math.LegacyNewDecWithPrec(1, 2)),
 	}
 	self := sdk.AccAddress(v)
 	s.delegations[string(self)] = append(s.delegations[string(self)], stakingtypes.Delegation{
@@ -249,6 +256,34 @@ func (s *stubStaking) shrinkDelegation(d sdk.AccAddress, v sdk.ValAddress, amt m
 	}
 }
 
+func (s *stubStaking) MinCommissionRate(context.Context) (math.LegacyDec, error) {
+	return s.minCommission, nil
+}
+
+// GetAllValidators returns the validators in operator-address order, as
+// x/staking's store does.
+func (s *stubStaking) GetAllValidators(context.Context) ([]stakingtypes.Validator, error) {
+	keys := make([]string, 0, len(s.validators))
+	for k := range s.validators {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]stakingtypes.Validator, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, s.validators[k])
+	}
+	return out, nil
+}
+
+func (s *stubStaking) SetValidator(_ context.Context, v stakingtypes.Validator) error {
+	va, err := sdk.ValAddressFromBech32(v.OperatorAddress)
+	if err != nil {
+		return err
+	}
+	s.validators[string(va)] = v
+	return nil
+}
+
 func (s *stubStaking) removeTokens(v sdk.ValAddress, amt math.Int) {
 	cur := s.validators[string(v)]
 	cur.Tokens = cur.Tokens.Sub(amt)
@@ -290,6 +325,34 @@ func (p *stubParticipation) GetEP(_ context.Context, a sdk.ValAddress) (particip
 type stubRegistry struct {
 	inactive map[string]bool // key: string(val bytes); absent means STATUS_ACTIVE
 	locked   map[string]bool // key: string(val bytes); the operator's self-stake is in its lock-up
+	pending  map[string]bool // key: string(val bytes); an exit is pending
+	exitOnly map[string]bool // key: string(val bytes); a withdrawal to zero needs MsgRequestExit
+	// exitsAt records, per ProcessExits call, the height it was called at and
+	// the boundary it was given.
+	exitsAt [][2]int64
+	// onExits, when set, runs inside ProcessExits.
+	onExits func()
+}
+
+func (r *stubRegistry) ProcessExits(ctx context.Context, boundary int64) error {
+	r.exitsAt = append(r.exitsAt, [2]int64{sdk.UnwrapSDKContext(ctx).BlockHeight(), boundary})
+	if r.onExits != nil {
+		r.onExits()
+	}
+	return nil
+}
+
+// CheckOwnStakeRemaining mirrors the registry's rule for the hook tests: a
+// withdrawal to zero is refused unless the boundary carries it out.
+func (r *stubRegistry) CheckOwnStakeRemaining(ctx context.Context, v sdk.ValAddress, remaining math.Int) error {
+	if r.exitOnly[string(v)] && remaining.IsZero() && !vrkeeper.IsExitInProgress(ctx, v) {
+		return vrtypes.ErrExitNotPossible
+	}
+	return nil
+}
+
+func (r *stubRegistry) HasExit(_ context.Context, v sdk.ValAddress) (bool, error) {
+	return r.pending[string(v)], nil
 }
 
 func (r *stubRegistry) SelfStakeLockup(_ context.Context, a sdk.ValAddress) (bool, time.Time, error) {
@@ -392,7 +455,7 @@ func newFixture(t *testing.T) *fixture {
 	bank.base = ctx
 	staking := newStaking(bank)
 	part := &stubParticipation{epochLen: 100, scores: map[string]math.LegacyDec{}, eps: map[string]math.Int{}}
-	reg := &stubRegistry{inactive: map[string]bool{}, locked: map[string]bool{}}
+	reg := &stubRegistry{inactive: map[string]bool{}, locked: map[string]bool{}, pending: map[string]bool{}, exitOnly: map[string]bool{}}
 	ent := &stubEntities{members: map[string]string{}, frozen: map[string]bool{}, seats: map[string]uint32{}, charged: map[string][]sdk.ValAddress{}, max: 2}
 
 	k := keeper.NewKeeper(

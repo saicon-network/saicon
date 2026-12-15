@@ -19,17 +19,11 @@ const (
 	// See: https://github.com/cosmos/cosmos-sdk/blob/v0.52.0-beta.2/x/gov/types/keys.go#L9
 	GovModuleName = "gov"
 
-	// DefaultLockupDurationSeconds is the 60-day validator lock-up applied at
-	// registration when no explicit duration is provided. See
+	// There is no default or minimum self-stake lock-up since v0.12.0 (ADR-0017):
+	// a validator carries none unless it commits to one voluntarily at
+	// registration. Records written before v0.12.0 keep the 60-day (earlier
+	// 180-day) lock-up they were given, to its recorded expiry. See
 	// chain/docs/validators/README.md §3.
-	//
-	// Project decision 2026-09-22, lowered from 180 days. It governs registrations
-	// made after the change: a record already carrying 180 days keeps it, because
-	// unbonding.go clamps a stored duration UP to this default and never down, and
-	// because the window is frozen at bonding time (V-3). A running chain therefore
-	// does not shorten anyone's existing lock-up; only a fresh genesis starts
-	// everyone at 60.
-	DefaultLockupDurationSeconds int64 = 60 * 24 * 60 * 60
 
 	// MaxLockupDurationSeconds caps the lock-up a validator may commit to: ten
 	// years. The duration is signer-supplied and becomes a time.Duration in

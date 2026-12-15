@@ -15,6 +15,7 @@ import (
 
 	routertypes "github.com/saicon-network/saicon/chain/x/delegationrouter/types"
 	entitytypes "github.com/saicon-network/saicon/chain/x/entityregistry/types"
+	participationtypes "github.com/saicon-network/saicon/chain/x/participation/types"
 	stakeenginetypes "github.com/saicon-network/saicon/chain/x/stakeengine/types"
 )
 
@@ -263,7 +264,7 @@ func TestRouterRefusesAFourthValidator(t *testing.T) {
 	create, err := stakingtypes.NewMsgCreateValidator(
 		c.fourth.val.String(), newConsKey("fourth").PubKey(), scnCoin(5_000),
 		stakingtypes.Description{Moniker: "D"},
-		stakingtypes.NewCommissionRates(math.LegacyZeroDec(), math.LegacyOneDec(), math.LegacyOneDec()),
+		stakingtypes.NewCommissionRates(math.LegacyZeroDec(), testMaxCommission(), testMaxChangeCommission()),
 		math.OneInt())
 	require.NoError(t, err)
 	res := c.deliverTx(c.fourth, create)
@@ -287,4 +288,115 @@ func TestRouterRefusesAFourthValidator(t *testing.T) {
 	res = c.deliverTx(d, c.routed(d, c.fourth.val, 1_000))
 	require.Equal(t, stakeenginetypes.ErrTooManyValidators.ABCICode(), res.Code, res.Log)
 	require.True(t, c.staked(d.addr, c.fourth.val).IsZero())
+}
+
+// psSnapshot is validator v's participation snapshot of epoch e.
+func (c *testChain) psSnapshot(e uint64, v sdk.ValAddress) participationtypes.ParticipationScoreSnapshot {
+	c.t.Helper()
+	s, found, err := c.app.ParticipationKeeper.GetSnapshot(c.ctx(), e, v)
+	require.NoError(c.t, err)
+	require.True(c.t, found, "no snapshot of %s in epoch %d", v, e)
+	require.False(c.t, s.Outage, "epoch %d", e)
+	return s
+}
+
+// The router acts on the PS v2 computed_score of real epoch closes. C is out
+// of every commit of epoch 1 (a telemetry grace: no PS, computed_score 0),
+// signs 3 of the 5 commits of epoch 2 (PS 60, 0.6, under min_route_score
+// 0.75) and every commit of epoch 3 (PS 100). An oversized delegation to A
+// spills over B alone while C is under the bar, and over B and C once C is
+// back.
+func TestRouterActsOnPSv2Scores(t *testing.T) {
+	c := newTestChain(t, withFastRounds(), withDoubleSignReady())
+	d := c.delegators[0]
+	a, b, cc := c.vals[0].val.String(), c.vals[1].val.String(), c.vals[2].val.String()
+	legs := func() []string {
+		t.Helper()
+		var out []string
+		for _, l := range c.queryRoute(d, c.vals[0].val, 150_000).Legs {
+			out = append(out, l.Validator)
+		}
+		return out
+	}
+	require.ElementsMatch(t, []string{a, b, cc}, legs(), "genesis scores every validator 1")
+
+	c.shapeVotes(map[int]voteShape{2: voteOut})
+	c.runTo(5) // epoch 1
+	s := c.psSnapshot(1, c.vals[2].val)
+	require.True(t, s.TelemetryGrace)
+	require.Nil(t, s.Ps)
+	require.True(t, s.ComputedScore.IsZero())
+	require.Equal(t, "1.000000000000000000", c.psSnapshot(1, c.vals[1].val).ComputedScore.String())
+	require.ElementsMatch(t, []string{a, b}, legs(), "a graced validator is not a candidate")
+
+	c.shapeVotes(map[int]voteShape{2: voteAbsent})
+	c.runTo(7)
+	c.shapeVotes(nil)
+	c.runTo(10) // epoch 2
+	s = c.psSnapshot(2, c.vals[2].val)
+	require.Equal(t, uint64(3), s.BlocksSigned)
+	require.Equal(t, uint64(2), s.BlocksMissed)
+	require.Equal(t, "60.000000000000000000", s.Ps.String())
+	require.Equal(t, "0.600000000000000000", s.ComputedScore.String())
+	require.ElementsMatch(t, []string{a, b}, legs(), "0.6 is under min_route_score")
+
+	c.runTo(15) // epoch 3
+	require.Equal(t, "1.000000000000000000", c.psSnapshot(3, c.vals[2].val).ComputedScore.String())
+	require.ElementsMatch(t, []string{a, b, cc}, legs(), "back over the bar")
+}
+
+// The stake queue fills by the PS v2 computed_score of the last closed epoch,
+// the grace epoch's 0 included. A route at genesis leaves entries queued on B
+// and C. In epoch 1 B is out of every commit (grace: computed_score 0) and C
+// signs every commit (1): the first 10,000 of headroom fills C's entry. In
+// epoch 2 B signs every commit (1) and C 3 of 5 (0.6): the next 10,000 fills
+// B's.
+func TestQueueFillsByPSv2Score(t *testing.T) {
+	c := newTestChain(t, withFastRounds(), withDoubleSignReady(), fivePercent)
+	d := c.delegators[0]
+	a, b, cc := c.vals[0].val, c.vals[1].val, c.vals[2].val
+	c.shapeVotes(map[int]voteShape{1: voteOut})    // B, for every commit of epoch 1
+	res := c.deliverTx(d, c.routed(d, a, 250_000)) // block 2, scored by genesis
+	require.Equal(t, uint32(0), res.Code, res.Log)
+	queuedOn := func(v sdk.ValAddress) math.Int {
+		t.Helper()
+		for _, e := range c.queue() {
+			if e.validator == v.String() {
+				return e.amount
+			}
+		}
+		return math.ZeroInt()
+	}
+	onB, onC := queuedOn(b), queuedOn(cc)
+	require.True(t, onB.IsPositive(), "queued on B: %s", onB)
+	require.True(t, onC.IsPositive(), "queued on C: %s", onC)
+	require.Equal(t, scnInt(100_000), onB.Add(onC))
+	undelegate := func() {
+		t.Helper()
+		res := c.deliverTx(d, stakingtypes.NewMsgUndelegate(d.addr.String(), a.String(), scnCoin(10_000)))
+		require.Equal(t, uint32(0), res.Code, res.Log)
+	}
+
+	c.runTo(5) // epoch 1
+	require.True(t, c.psSnapshot(1, b).TelemetryGrace)
+	require.True(t, c.psSnapshot(1, b).ComputedScore.IsZero())
+	require.Equal(t, "1.000000000000000000", c.psSnapshot(1, cc).ComputedScore.String())
+	require.Equal(t, onB, queuedOn(b), "no headroom yet")
+	require.Equal(t, onC, queuedOn(cc))
+
+	c.shapeVotes(map[int]voteShape{2: voteAbsent})
+	undelegate() // block 6
+	require.Equal(t, onB, queuedOn(b), "B, graced, waits")
+	require.Equal(t, onC.Sub(scnInt(10_000)), queuedOn(cc), "C, at 1, fills first")
+	c.runTo(7)
+	c.shapeVotes(nil)
+	c.runTo(10) // epoch 2
+	require.Equal(t, "1.000000000000000000", c.psSnapshot(2, b).ComputedScore.String())
+	require.Equal(t, "0.600000000000000000", c.psSnapshot(2, cc).ComputedScore.String())
+
+	undelegate() // block 11
+	require.Equal(t, onB.Sub(scnInt(10_000)), queuedOn(b), "B, at 1, fills first")
+	require.Equal(t, onC.Sub(scnInt(10_000)), queuedOn(cc), "C, at 0.6, waits")
+	msg, broken := c.app.StakeengineKeeper.EscrowInvariant(c.ctx())
+	require.False(t, broken, msg)
 }

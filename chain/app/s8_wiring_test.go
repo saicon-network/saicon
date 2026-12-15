@@ -320,10 +320,12 @@ func TestRandomnessRunsLastInTheBlockOrders(t *testing.T) {
 			require.Greater(t, r, i, "%s: x/randomness must come after %s", field, dep)
 		}
 	}
-	// It is the last EndBlocker: nothing may run between its snapshot and the
-	// end of the block.
+	// It is the last EndBlocker but x/selection (S11), which writes only its own
+	// store: nothing that its snapshot reads changes before the end of the
+	// block.
 	end := blockOrder(t, "EndBlockers")
-	require.Equal(t, rn, end[len(end)-1], "x/randomness is the last EndBlocker")
+	require.Equal(t, rn, end[len(end)-2], "x/randomness is the last EndBlocker before x/selection")
+	require.Equal(t, "selectionmoduletypes.ModuleName", end[len(end)-1], "x/selection is the last EndBlocker")
 	// It is not in the Begin/Pre lists: it has no BeginBlocker.
 	require.Equal(t, -1, indexOf(blockOrder(t, "BeginBlockers"), rn))
 	require.Equal(t, -1, indexOf(blockOrder(t, "PreBlockers"), rn))

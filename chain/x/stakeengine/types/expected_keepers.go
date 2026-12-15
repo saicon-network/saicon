@@ -37,6 +37,11 @@ type StakingKeeper interface {
 	GetUnbondingDelegations(ctx context.Context, delegator sdk.AccAddress, maxRetrieve uint16) ([]stakingtypes.UnbondingDelegation, error)
 	Delegate(ctx context.Context, delAddr sdk.AccAddress, bondAmt math.Int, tokenSrc stakingtypes.BondStatus,
 		validator stakingtypes.Validator, subtractAccount bool) (math.LegacyDec, error)
+	// The commission bounds (S11): the floor is x/staking's own parameter, and a
+	// clamp rewrites a validator's commission in place.
+	MinCommissionRate(ctx context.Context) (math.LegacyDec, error)
+	GetAllValidators(ctx context.Context) ([]stakingtypes.Validator, error)
+	SetValidator(ctx context.Context, validator stakingtypes.Validator) error
 }
 
 type ParticipationKeeper interface {
@@ -48,6 +53,13 @@ type ParticipationKeeper interface {
 type ValidatorregistryKeeper interface {
 	GetValidatorStatus(ctx context.Context, addr sdk.ValAddress) (validatorregistrytypes.Status, bool, error)
 	SelfStakeLockup(ctx context.Context, valAddr sdk.ValAddress) (locked bool, unlockAt time.Time, err error)
+	// ProcessExits carries out the validator exits due at an epoch boundary —
+	// those requested before it (ADR-0017) — in the BeginBlock of the block
+	// after it; x/stakeengine drives it because the registry cannot read the
+	// epoch length without a keeper cycle.
+	ProcessExits(ctx context.Context, boundary int64) error
+	CheckOwnStakeRemaining(ctx context.Context, val sdk.ValAddress, remaining math.Int) error
+	HasExit(ctx context.Context, val sdk.ValAddress) (bool, error)
 }
 
 // EntityregistryKeeper is what the stake engine reads from x/entityregistry.

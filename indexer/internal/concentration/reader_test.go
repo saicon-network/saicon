@@ -133,7 +133,7 @@ func demoSource() *fakeSource {
 		capNum: "30000000000000",
 		seats:  4,
 		ents: []chain.EntityRecord{
-			{ID: operatorEntity, DisplayName: "SAiCoN DevNet operator", Status: "ENTITY_STATUS_ATTESTED", AttestedHeight: 31},
+			{ID: operatorEntity, DisplayName: "SAICON DevNet operator", Status: "ENTITY_STATUS_ATTESTED", AttestedHeight: 31},
 			{ID: revokedEntity, DisplayName: "Demo third", Status: "ENTITY_STATUS_REVOKED", AttestedHeight: 36},
 		},
 		detail: map[string]chain.EntityDetail{

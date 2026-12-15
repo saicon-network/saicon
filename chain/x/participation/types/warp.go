@@ -31,10 +31,10 @@ func DefaultWarpInitial() math.LegacyDec { return math.LegacyNewDec(80) }
 // DefaultWarpThreshold is the default warp_threshold: 65.
 func DefaultWarpThreshold() math.LegacyDec { return math.LegacyNewDec(65) }
 
-// WarpInput is the Participation Score WARP reads, on 0-100, from an epoch's
-// computed_score, which is on 0-1 (S10 ruling R1). The score is uptime alone
-// today, so uptime carries the whole weight until BlockQuality and Governance
-// have producers. This is the only place the two scales meet.
+// WarpInput is a computed_score on 0-1 read on WARP's 0-100 scale (S10 ruling
+// R1). Since S11 the epoch computes the PS on 0-100 directly and WARP reads it
+// unchanged; computed_score is derived from it (ComputedScore), never the
+// other way round, so no PS loses digits on the way to WARP.
 func WarpInput(computedScore math.LegacyDec) math.LegacyDec {
 	return computedScore.Mul(WarpScale())
 }
@@ -50,6 +50,33 @@ func NextWarp(warp, ps, fall, rise math.LegacyDec) math.LegacyDec {
 		next = warp.Add(rise.Mul(ps.Sub(warp)))
 	}
 	return ClampWarp(next)
+}
+
+// WarpRecoveryMinStep is the least one recovery step raises WARP, in points on
+// the 0-100 scale (ADR-0009 Implementation (S11), "Recovery outside the
+// consensus set"). The params allow warp_threshold == warp_initial; there a
+// step of warp_rise × (warp_initial − WARP) alone shrinks with the gap and
+// would leave WARP just under the threshold at decimal precision, which is the
+// lock-out the recovery exists to end. With the minimum, a validator below the
+// threshold reaches it within ceil(warp_initial − WARP) epochs. At the default
+// warp_rise (0.10) the minimum binds only above 70 (80 − 1 / 0.10), so below
+// the default threshold of 65 the step is warp_rise alone.
+const WarpRecoveryMinStep int64 = 1
+
+// RecoverWarp is one recovery step of a validator outside the consensus set
+// whose WARP is below the threshold:
+//
+//	WARP ← min(initial, WARP + max(rise·(initial − WARP), WarpRecoveryMinStep))
+//
+// A WARP at or above initial is returned unchanged: the step only ever moves
+// toward initial, never past it and never down. The caller applies it only
+// below warp_threshold, which is at most warp_initial.
+func RecoverWarp(warp, initial, rise math.LegacyDec) math.LegacyDec {
+	if warp.GTE(initial) {
+		return warp
+	}
+	step := math.LegacyMaxDec(rise.Mul(initial.Sub(warp)), math.LegacyNewDec(WarpRecoveryMinStep))
+	return ClampWarp(math.LegacyMinDec(initial, warp.Add(step)))
 }
 
 // ClampWarp bounds v to [0, 100].

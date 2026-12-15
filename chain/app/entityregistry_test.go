@@ -49,7 +49,7 @@ func (c *testChain) createValidatorBlock(a acct, consName string, selfBondSCN in
 		newConsKey(consName).PubKey(),
 		scnCoin(selfBondSCN),
 		stakingtypes.Description{Moniker: consName},
-		stakingtypes.NewCommissionRates(math.LegacyZeroDec(), math.LegacyOneDec(), math.LegacyOneDec()),
+		stakingtypes.NewCommissionRates(math.LegacyZeroDec(), testMaxCommission(), testMaxChangeCommission()),
 		math.OneInt(),
 	)
 	require.NoError(c.t, err)
@@ -225,11 +225,10 @@ func TestTheThirdSeatWaitsAndTakesAFreedSeat(t *testing.T) {
 	require.Equal(t, vrtypes.Status_STATUS_BONDING, c.regStatus(e), "still waiting")
 	c.requireInvariants()
 
-	// D's operator leaves, after its 60-day lock-up: D leaves the bonded set, its
-	// seat frees, and E takes it in the block's EndBlock.
-	c.nextBlock(61 * 24 * time.Hour)
-	res := c.deliverTx(c.fourth, stakingtypes.NewMsgUndelegate(c.fourth.addr.String(), d.String(), scnCoin(2_000)))
-	require.Equal(t, uint32(0), res.Code, res.Log)
+	// D's operator asks to leave: in the block after the epoch boundary (T0) D's
+	// stake leaves and x/staking's EndBlock takes D out of the bonded set; its
+	// seat frees, and E has taken it by the next block.
+	c.leave(c.fourth)
 	c.nextBlock(time.Second)
 
 	dv, err := c.app.StakingKeeper.GetValidator(c.ctx(), d)
@@ -811,11 +810,9 @@ func TestFrozenSeatsStayChargedToTheirFormerEntity(t *testing.T) {
 			require.Equal(t, uint32(0), res.Code, "the room that is left still fits: %s", res.Log)
 			c.requireInvariants()
 
-			// D's operator leaves after its lock-up: D leaves ACTIVE, its charge ends,
-			// and E takes the seat in the block's EndBlock.
-			c.nextBlock(61 * 24 * time.Hour)
-			res = c.deliverTx(c.fourth, stakingtypes.NewMsgUndelegate(c.fourth.addr.String(), d.String(), scnCoin(2_000)))
-			require.Equal(t, uint32(0), res.Code, res.Log)
+			// D's operator asks to leave: after the epoch boundary D leaves ACTIVE, its
+			// charge ends, and E takes the seat in that block's EndBlock.
+			c.leave(c.fourth)
 			c.nextBlock(time.Second)
 			require.NotEqual(t, vrtypes.Status_STATUS_ACTIVE, c.regStatus(d))
 			require.Nil(t, c.where(d).Frozen, "the row is swept once D is not ACTIVE")

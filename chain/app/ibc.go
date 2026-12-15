@@ -70,7 +70,7 @@ func (app *App) registerIBCModules(appOpts servertypes.AppOptions) error {
 		app.GetSubspace(ibctransfertypes.ModuleName),
 		app.IBCKeeper.ChannelKeeper,
 		app.IBCKeeper.ChannelKeeper,
-		app.MsgServiceRouter(),
+		app.msgRouter,
 		app.AuthKeeper,
 		app.BankKeeper,
 		govModuleAddr,
@@ -84,7 +84,7 @@ func (app *App) registerIBCModules(appOpts servertypes.AppOptions) error {
 		app.IBCKeeper.ChannelKeeper, // ICS4Wrapper
 		app.IBCKeeper.ChannelKeeper,
 		app.AuthKeeper,
-		app.MsgServiceRouter(),
+		app.msgRouter,
 		app.GRPCQueryRouter(),
 		govModuleAddr,
 	)
@@ -95,7 +95,7 @@ func (app *App) registerIBCModules(appOpts servertypes.AppOptions) error {
 		app.GetSubspace(icacontrollertypes.SubModuleName),
 		app.IBCKeeper.ChannelKeeper,
 		app.IBCKeeper.ChannelKeeper,
-		app.MsgServiceRouter(),
+		app.msgRouter,
 		govModuleAddr,
 	)
 

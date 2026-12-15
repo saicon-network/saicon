@@ -14,8 +14,8 @@ import (
 // x/staking (called from the AfterValidatorBonded staking hook).
 //
 // Behaviour by current state:
-//   - no metadata     -> auto-create as STATUS_BONDING (lock-up timer started,
-//     compliant by default) then transition to ACTIVE. This
+//   - no metadata     -> auto-create as STATUS_BONDING (no lock-up, compliant
+//     by default) then transition to ACTIVE. This
 //     covers genesis validators that never call
 //     MsgRegisterValidator.
 //   - STATUS_BONDING  -> transition to ACTIVE.
@@ -46,7 +46,7 @@ func (k Keeper) ActivateOnBond(ctx context.Context, valAddr sdk.ValAddress) erro
 			Status:                 types.Status_STATUS_BONDING,
 			BondingStart:           sdkCtx.BlockTime(),
 			BondingStartHeight:     types.LockStartHeight(sdkCtx.BlockHeight()),
-			LockupDurationSeconds:  types.DefaultLockupDurationSeconds,
+			LockupDurationSeconds:  0, // no lock-up unless committed to at registration (ADR-0017)
 			ComplianceFlag:         true,
 			LastStatusChangeHeight: types.LockStartHeight(sdkCtx.BlockHeight()),
 		}
@@ -88,7 +88,7 @@ func (k Keeper) ActivateOnBond(ctx context.Context, valAddr sdk.ValAddress) erro
 // while the registry had it UNBONDING.
 //
 // This closes a BLOCKER, not an edge case. An ordinary downtime jail is not a
-// SAiCoN compliance event — the slash fraction is far below x/compliance's
+// SAICON compliance event — the slash fraction is far below x/compliance's
 // double-sign threshold, so the registry keeps saying ACTIVE — yet x/staking
 // still removes the validator from the bonded set, which drives the registry to
 // UNBONDING. When the operator repairs the node and re-bonds, x/staking moves it

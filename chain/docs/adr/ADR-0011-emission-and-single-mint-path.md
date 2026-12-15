@@ -3,12 +3,20 @@
 Status: **Proposed** (2026-07-28). The *parameter block* (D1, D2, D5, D6) is recorded from the
 **Decision Register v1.0** (adopted 2026-07-24, [DEVELOPMENT.md §2](../DEVELOPMENT.md), lines
 67-75). The *mechanism* decisions — `x/mint` disposition, cap-overrun semantics, kill-switch
-authority, fee routing (D3, D4, D7, D8) — are **recommendations awaiting owner sign-off**. Of
+authority, fee routing (D3, D4, D7, D8) — are **original proposals**. S11 settles fee routing below. Of
 those four the Register defers exactly **one** to this ADR (`DEVELOPMENT.md:147` — "Disposition of
 `x/mint` (zero/remove) decided in ADR-0011"); cap-overrun semantics, kill-switch authority and fee
 routing have no Register text behind them at all — they are this ADR's own proposals, so what they
 need is a first decision, not a ratification. The ADR **cannot be accepted** while the Q2
 reward-source conflict (`DEVELOPMENT.md:154-155`) is open — see *Open questions*.
+
+**S11 fee decision (2026-12-13).** For v0.12.0 keep the SDK's per-block fee allocation by
+actual commit power, outside the PoP gate. In selected mode WARP can affect this power, subject
+to transition limits. In stock mode staking power is the target. Observed fees reduce issuance
+once. The epoch pool consists of carry plus new issuance and is split equally among eligible
+validators in the consensus set. A VP-weighted PoP split (D6) remains a research proposal.
+This settles fee routing for S11. The long-term funding source remains open. The earlier
+implementation notes below refer to their respective releases.
 
 **Implementation status (2026-07-28, `main` @ `764dca8`).** Part of this ADR shipped ahead of its
 acceptance, in `8e27782` ("feat(B8): single mint path with the 21M cap and an auditable kill
@@ -71,7 +79,7 @@ ADR-0013 (bounded DAO authority, `DEVELOPMENT.md:195-199` — to write).
 
 ## Context
 
-SAiCoN claims a fixed maximum supply of 21,000,000 SCN (`DEVELOPMENT.md:21-22`) and an emission
+SAICON claims a fixed maximum supply of 21,000,000 SCN (`DEVELOPMENT.md:21-22`) and an emission
 that pays for *measured participation*. Neither property is true of the running code. Verified
 on `main` @ `65016c1` — the commit this ADR was written against. Rows 2, 5 and 7 have since been
 changed by `8e27782`; the rest still hold at `764dca8` (see *Implementation status* above and
@@ -190,7 +198,7 @@ by the conservation test in *Acceptance criteria*, not assumed.
 `AllocateTokensToValidator`, so commission and delegator shares use the stock accumulators. Its
 **fee leg** is not: fees stay with `x/distribution`'s per-block allocation and only offset
 issuance, which is why nothing is paid twice and why the fee half remains outside the PoP gate.
-Whether fees join the pool (F1, or F3's sweep) stays open with Q2. The rounding rule for the
+S11 keeps fees outside the pool. The rounding rule for the
 new leg: the whole share counts as paid when it leaves `x/rewards`; `x/distribution`'s decimal
 truncation dust stays in its module account (community pool or outstanding), as it does for fees.
 
@@ -458,9 +466,8 @@ is in *Consequences*:
   D4's "mint the remainder, then stop" is a *mechanism* for the terminal state, not an *answer*
   to it.
 - **B7, commission (🔒).** 10% / 5-15% recorded, "not economically proven".
-- **Fee routing (D2, F1/F2/F3)** — a recommendation, owner/architect ratification needed. The
-  payout leg was settled in S10 (F3's route through `AllocateTokensToValidator`); what stays open
-  is the fee leg — whether fee revenue joins the gated pool or stays with `x/distribution`.
+- **Fee routing (D2, F1/F2/F3) — settled for S11.** S10 adopted F3’s payout leg.
+  S11 retains per-block fee allocation through `x/distribution` by actual commit power.
 - **Kill-switch duration bound (D4)** — the "N epochs before re-ratification" number is not set.
 - **Budget-rate governance bounds (D7)** — `[0.10,0.20]` / `[0.0025,0.0075]` / `[floor,0.01]` are
   this ADR's proposal on a §2.10 silence, same standing as the bound above; ADR-0013 owns both.
@@ -527,7 +534,9 @@ is in *Consequences*:
     `x/distribution`, which applies the validator's own commission rate and credits the
     delegators (see *Implementation status — S10*). Further, stock `x/staking` has `MinCommissionRate` but
     **no maximum** (`cosmos-sdk@v0.53.6/x/staking/types/params.go:34-35`), so the Register's
-    5-15% *range* is only half-enforceable without custom validation.
+    5-15% *range* is only half-enforceable without custom validation. *Built in S11 for
+    `v0.12.0`:* a governed ceiling in x/stakeengine next to x/staking's floor, both bounded
+    ([ADR-0013](ADR-0013-bounded-dao-authority.md), *Implementation (S11)*).
   - `x/validatorregistry` holds an unused `Minter` permission (`app/app_config.go:92`) — dormant
     mint authority that should be dropped as part of "one authoritative minter", and which
     criterion 1's revised second clause now names explicitly.

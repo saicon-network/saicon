@@ -78,6 +78,14 @@ func (am AppModule) RegisterServices(registrar grpc.ServiceRegistrar) error {
 	types.RegisterMsgServer(registrar, keeper.NewMsgServerImpl(am.keeper))
 	types.RegisterQueryServer(registrar, keeper.NewQueryServerImpl(am.keeper))
 
+	// Store migrations ride on the configurator module.Manager passes as the
+	// registrar. 1 -> 2 (v0.12.0) is a no-op: the exit record is a new optional
+	// field, so every stored record decodes unchanged.
+	if cfg, ok := registrar.(module.Configurator); ok {
+		if err := cfg.RegisterMigration(types.ModuleName, 1, func(sdk.Context) error { return nil }); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -128,7 +136,7 @@ func (am AppModule) ExportGenesis(ctx sdk.Context, _ codec.JSONCodec) json.RawMe
 // ConsensusVersion is a sequence number for state-breaking change of the module.
 // It should be incremented on each consensus-breaking change introduced by the module.
 // To avoid wrong/empty versions, the initial version should be set to 1.
-func (AppModule) ConsensusVersion() uint64 { return 1 }
+func (AppModule) ConsensusVersion() uint64 { return 2 }
 
 // BeginBlock contains the logic that is automatically triggered at the beginning of each block.
 // The begin block implementation is optional.
@@ -153,5 +161,16 @@ func (am AppModule) EndBlock(ctx context.Context) error {
 	if msg, broken := am.keeper.UnstakeCooldownInvariant(ctx); broken {
 		panic(msg)
 	}
+	// ADR-0017: an exited validator unjailed in T0's own transactions, or at any
+	// time before its own stake is returned, is jailed again; the held own
+	// stake comes back at T0 + 50 days (v0.12.0); and the hold is checked never to
+	// have been released early. All three log, never halt.
+	if err := am.keeper.EnforceEffectiveExits(ctx); err != nil {
+		return err
+	}
+	if err := am.keeper.ReturnExitStakes(ctx); err != nil {
+		return err
+	}
+	am.keeper.CheckExitStakeHolds(ctx)
 	return nil
 }

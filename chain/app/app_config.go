@@ -76,6 +76,8 @@ import (
 	randomnessmoduletypes "github.com/saicon-network/saicon/chain/x/randomness/types"
 	_ "github.com/saicon-network/saicon/chain/x/rewards/module"
 	rewardsmoduletypes "github.com/saicon-network/saicon/chain/x/rewards/types"
+	_ "github.com/saicon-network/saicon/chain/x/selection/module"
+	selectionmoduletypes "github.com/saicon-network/saicon/chain/x/selection/types"
 	_ "github.com/saicon-network/saicon/chain/x/stakeengine/module"
 	stakeenginemoduletypes "github.com/saicon-network/saicon/chain/x/stakeengine/types"
 	_ "github.com/saicon-network/saicon/chain/x/validatorregistry/module"
@@ -169,7 +171,11 @@ var (
 						// fills the queue against the bonded total x/staking has settled.
 						stakeenginemoduletypes.ModuleName,
 						// x/randomness last: its snapshot reads the entities x/entityregistry just promoted and the caps x/stakeengine just recomputed.
-						randomnessmoduletypes.ModuleName},
+						randomnessmoduletypes.ModuleName,
+						// x/selection after everything (S11): it rotates in the block x/randomness closes a round, reads
+						// the state every module settled, and is the one module that returns validator updates
+						// (x/staking's are recorded by the app's wrapper, see app.go).
+						selectionmoduletypes.ModuleName},
 					// The following is mostly only needed when ModuleName != StoreKey name.
 					OverrideStoreKeys: []*runtimev1alpha1.StoreKeyConfig{
 						{
@@ -210,7 +216,9 @@ var (
 						stakeenginemoduletypes.ModuleName,
 						delegationroutermoduletypes.ModuleName,
 						// Round 1 is created here and scheduled by the first EndBlock; nothing it reads is needed yet, so it simply follows its dependencies.
-						randomnessmoduletypes.ModuleName},
+						randomnessmoduletypes.ModuleName,
+						// After x/staking and x/genutil: the mirror starts as the set InitChain gives CometBFT.
+						selectionmoduletypes.ModuleName},
 				}),
 			},
 			{
@@ -233,6 +241,16 @@ var (
 				Config: appconfig.WrapAny(&bankmodulev1.Module{
 					BlockedModuleAccountsOverride: blockAccAddrs,
 				}),
+			},
+			// x/selection before x/staking and x/slashing (S11): depinject resolves
+			// the explicit binding of x/slashing's StakingKeeper (AppConfig, app.go)
+			// when x/slashing's provider is registered, so the binding's target,
+			// which x/selection provides, must already be registered then; and it
+			// is interface-typed, so registering it before x/staking keeps
+			// x/staking's keeper out of its implicit match.
+			{
+				Name:   selectionmoduletypes.ModuleName,
+				Config: appconfig.WrapAny(&selectionmoduletypes.Module{}),
 			},
 			{
 				Name:   stakingtypes.ModuleName,

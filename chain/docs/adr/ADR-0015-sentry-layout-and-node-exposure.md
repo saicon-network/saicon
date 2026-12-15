@@ -100,7 +100,7 @@ ranks it above the middle retention profile for this reason.
 
 ## References
 
-- §2.10.2 — node roles, the two axes, and where SAiCoN sits in the standard vocabulary
+- §2.10.2 — node roles, the two axes, and where SAICON sits in the standard vocabulary
 - §2.10.1 — the retention policy, and the profiles this composes with
 - The devnet operations runbook (task 5) — public endpoints and the
   rate limiting D6 leaves to it

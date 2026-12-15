@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rehearse joining a SAiCoN network, locally, the way three separate operators
+# Rehearse joining a SAICON network, locally, the way three separate operators
 # would: node A starts the network; B and C each start an empty node, take the
 # network's genesis and a peer, sync, get tokens from someone who has them, and
 # register a validator. From v0.10.0 a validator is held at BONDING until an

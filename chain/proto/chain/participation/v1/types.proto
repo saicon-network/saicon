@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package chain.participation.v1;
 
+import "amino/amino.proto";
 import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "google/protobuf/timestamp.proto";
@@ -38,6 +39,129 @@ message ParticipationScoreSnapshot {
     (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
     (gogoproto.nullable) = true
   ];
+
+  // Fields 10-24 are Participation Score v2 (S11, ADR-0009 "Implementation
+  // (S11)"). A snapshot written before v0.12.0 has none of them: ps_version is
+  // 0 there, and every nullable field below is absent.
+
+  // ps_version is 2 on a snapshot scored by PS v2, 0 before it.
+  uint32 ps_version = 10 [(amino.dont_omitempty) = true];
+
+  // uptime_signal, block_quality_signal and governance_signal are the three
+  // PS inputs, each on 0-100. Absent means the signal had no input for this
+  // validator in this epoch and was dropped from the weighted sum; it never
+  // means 0.
+  string uptime_signal = 11 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = true
+  ];
+  string block_quality_signal = 12 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = true
+  ];
+  string governance_signal = 13 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = true
+  ];
+
+  // weight_uptime, weight_block_quality and weight_governance are the weights
+  // the PS used, renormalised over the signals with input: 0.50/0.35/0.15 when
+  // all three have input, 0 for a dropped signal, all 0 when no PS was
+  // computed (telemetry grace). Absent before v0.12.0.
+  string weight_uptime = 14 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = true
+  ];
+  string weight_block_quality = 15 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = true
+  ];
+  string weight_governance = 16 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = true
+  ];
+
+  // ps is the Participation Score of the epoch on 0-100: the weighted sum of
+  // the signals with input. computed_score is ps / 100. Absent when there was
+  // no evidence (telemetry grace) and before v0.12.0.
+  string ps = 17 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = true
+  ];
+
+  // outage is true when the epoch was a network-wide outage: no validator's
+  // WARP moved in it, in either direction. The same for every snapshot of the
+  // epoch.
+  bool outage = 18 [(amino.dont_omitempty) = true];
+
+  // telemetry_missing is true when the validator had fewer uptime
+  // observations in the epoch than count as evidence: a tenth of the most any
+  // scored validator had, and at least one. Usually it had none, being in no
+  // commit the chain saw; a validator that entered the set in the epoch's last
+  // blocks has too few as well.
+  bool telemetry_missing = 19 [(amino.dont_omitempty) = true];
+
+  // telemetry_grace is true on an epoch with missing telemetry that counts as
+  // no evidence: no PS, WARP unchanged, no EP earned. That is every such epoch
+  // except the second or later of a run (consecutive epochs with missing
+  // telemetry) in which the validator signed none of the epoch's blocks; that
+  // epoch scores 0. A single signature in a short epoch is enough for grace.
+  bool telemetry_grace = 20 [(amino.dont_omitempty) = true];
+
+  // blocks_proposed is the number of the epoch's blocks whose header names
+  // the validator as proposer.
+  uint64 blocks_proposed = 21 [(amino.dont_omitempty) = true];
+
+  // proposer_turns_expected is the sum, over the epoch's blocks, of the
+  // validator's share of the voting power in the commit the block carried:
+  // the turns proportional proposer selection would have given it. It is also
+  // the validator's power in the outage rule.
+  string proposer_turns_expected = 22 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = true
+  ];
+
+  // gov_proposals is the number of governance proposals whose voting period
+  // overlapped the epoch; gov_proposals_voted is how many of them the
+  // validator's operator account had voted on by the epoch's end. A vote on a
+  // proposal still in its voting period counts only while x/gov still holds
+  // it.
+  uint64 gov_proposals = 23 [(amino.dont_omitempty) = true];
+  uint64 gov_proposals_voted = 24 [(amino.dont_omitempty) = true];
+
+  // reentered_set is true when the validator was missing from a commit of the
+  // epoch after its first one: it left the CometBFT set and entered it again,
+  // or entered it more than once. Proposer selection restarts a validator that
+  // enters the set, so its block quality has no input for the epoch.
+  bool reentered_set = 25 [(amino.dont_omitempty) = true];
+}
+
+// ProposerTurns is one validator's expected proposer turns in the epoch in
+// progress (genesis only).
+message ProposerTurns {
+  string validator_address = 1 [(gogoproto.customname) = "ValidatorAddress"];
+  string turns = 2 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+}
+
+// GovVoteRecord is a vote x/participation recorded at vote time: the operator
+// account of validator_address voted on proposal_id. x/gov deletes its own
+// votes at tally, so this record is what the governance signal reads. It lives
+// until the proposal leaves its voting period.
+message GovVoteRecord {
+  uint64 proposal_id = 1;
+  string validator_address = 2 [(gogoproto.customname) = "ValidatorAddress"];
 }
 
 // WarpState is a validator's WARP reputation (ADR-0009 §2): an asymmetric

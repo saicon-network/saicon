@@ -1,5 +1,5 @@
 name: Node operator question
-description: Help running a SAiCoN node or validator (sync, peers, keys, staking, sentries).
+description: Help running a SAICON node or validator (sync, peers, keys, staking, sentries).
 title: ""
 labels: ["question"]
 body:

@@ -1,11 +1,11 @@
-# Run a SAiCoN node
+# Run a SAICON node
 
 New to this? The [quick start](QUICKSTART.md) gets a node running in three blocks; this guide explains each step.
 
-SAiCoN is a standard **Cosmos SDK** chain: Cosmos SDK v0.53.8 on **CometBFT** v0.38.25, binary
+SAICON is a standard **Cosmos SDK** chain: Cosmos SDK v0.53.8 on **CometBFT** v0.38.25, binary
 `saicond`, base denom `nscn` (1 SCN = 100,000,000 nscn), bech32 prefix `saicon`. Cosmovisor, the
 Cosmos SDK and CometBFT documentation, Keplr and Leap, and the usual Cosmos libraries all apply
-unchanged; this guide names what SAiCoN adds where it matters.
+unchanged; this guide names what SAICON adds where it matters.
 
 The network you join is the **DevNet**, chain-id `saicon-devnet-1`. It runs **v0.11.0**, released on
 27 November 2026, which it took by a governance upgrade at height 630,000 on 28 November.
@@ -64,10 +64,11 @@ docker run --rm --entrypoint sh $IMG -c 'saicond version; wget -qO- https://api.
 ```
 
 **It worked if** the last command prints two lines: `v0.11.1` (the image) and `v0.11.0` (the
-network). A patch number apart is fine: the state machine is the same. If the second line names a
+network). This particular pair uses the same state machine. If the second line names a
 later minor release (`v0.12.0` or above), the network has upgraded since this guide was written: set
 `IMG` to that release's tag and run the step again. A node started from an image older than the
-network cannot follow it.
+network cannot follow it. A v0.12.0 binary must also wait for the governance upgrade.
+For an existing node, let Cosmovisor switch at the approved height. Do not reset the node.
 
 ### 2. Create the node's home
 
@@ -115,14 +116,14 @@ grep "^persistent_peers = " config.toml; sed -n "/^\[statesync\]/,/^trust_period
 stop there. CometBFT asks for two RPC servers for the light client that checks the snapshot; the
 same one twice is accepted.
 
-**Why the image sets `iavl-disable-fastnode` for you.** With state sync on, the image's entrypoint
-sets `iavl-disable-fastnode = true` in `app.toml` on every start (step 4). A node restored from a
-DevNet snapshot has been seen to come up with the index it reads live state through (IAVL's *fast
-nodes*) missing the staking module's entries, although the state and its app hash are correct, and
-to halt on the first block after the snapshot; the upstream fix is in a later IAVL than the node
-links. With the setting on, the node reads the state tree directly. It stays on, also after you turn
-state sync off, and reads are slower without the index, which a node of the DevNet's size does not
-show.
+**State sync by version.** The v0.11.1 image sets `iavl-disable-fastnode = true` in
+`app.toml` at each start with state sync enabled. This reads the tree directly. With IAVL
+v1.2.2, a snapshot could restore the correct app hash but leave staking entries out of the
+fast index, causing a halt at the first new block.
+
+The v0.12.0 image uses IAVL v1.2.8 and leaves this setting alone. New restores on that
+version need no override. Keep `true` on previously restored nodes. A binary upgrade
+does not rebuild a damaged index.
 
 ### 4. Choose what it keeps, and start it
 
@@ -152,11 +153,9 @@ sleep 10 && docker logs $NAME 2>&1 | grep '^\[entrypoint\]'
 ```
 
 **It worked if** it prints `genesis.json: OK` and `step 3 is in place`, then the container's id, and
-the log shows `existing genesis found`, `retention profile: full`,
-`state sync is on: iavl-disable-fastnode = true in app.toml`, the image's `saicond (v0.11.1)` seeded
-as the genesis binary, and `starting node under cosmovisor`. To read the value itself:
-`docker exec $NAME grep '^iavl-disable-fastnode' $H/config/app.toml` prints
-`iavl-disable-fastnode = true`. If it prints
+the log shows `existing genesis found`, `retention profile: full`, the image's binary seeded
+as the genesis binary and `starting node under cosmovisor`. Only v0.11.1 also logs
+`state sync is on: iavl-disable-fastnode = true in app.toml`. If the check prints
 `genesis.json: FAILED` (or `No such file`), or stops before `step 3 is in place`, nothing was
 started: step 3 did not run or did not finish on this volume. Run it again (and step 2 first if the
 volume is new), then this step.
@@ -233,22 +232,26 @@ The image is built for `linux/amd64`; on an ARM64 machine `docker pull` without
 Docker runs the image under emulation, which is fine for a full node and a rehearsal and slower than
 native. For a validator on ARM64, run the release's `saicond_v0.11.0_linux_arm64` binary
 ([MULTINODE-JOIN.md §2, from the binary](MULTINODE-JOIN.md#from-the-binary)), checked against the
-release's `SHA256SUMS`. Without the image's entrypoint nothing sets `iavl-disable-fastnode = true`
-for you: that path sets it by hand in `app.toml` before the first start, as its commands show, and a
-node that state-syncs without it can halt on its first block ([common issues](#common-issues)).
+release's `SHA256SUMS`. For v0.11.x binaries, set `iavl-disable-fastnode = true`
+in `app.toml` before the first start. A v0.11.x node that state-syncs without it can halt on its first block ([common issues](#common-issues)).
 
 ---
 
 ## Become a validator
 
-What a v0.11.0 validator meets, in short: at least **2,000 SCN** of its own stake; that stake is
-**locked for 60 days** after it bonds, and leaving then takes the 21-day unbonding period; and it
-turns `STATUS_ACTIVE` only once an attestor has **attested the entity** it belongs to. The full table,
-with the errors you see when a rule refuses you, is
-[MULTINODE-JOIN.md §5](MULTINODE-JOIN.md#5-the-rules-your-validator-meets). Validator exit without
-the self-stake lock-up is planned for S11, as v0.12.0: an exit request takes effect at the next epoch
-boundary, and the validator's own stake returns 50 days after that, in one piece; delegators keep the
-21-day unbonding. Until it ships, the 60-day lock-up applies.
+What a validator meets, in short, by version:
+
+| Rule | v0.11.x (the DevNet today) | v0.12.0 (once the DevNet takes that upgrade) |
+|---|---|---|
+| Own stake to enter | at least **2,000 SCN** | unchanged |
+| Lock-up | your own stake is **locked for 60 days** after it bonds | **none**, unless you commit to one at registration; a lock recorded before v0.12.0 runs to its recorded expiry |
+| Leaving | withdraw all of your own stake once the lock has run out; it comes back after the 21-day unbonding | `saicond tx validatorregistry request-exit --from operator`: unless deferred by the exit limits, the exit takes effect in the first block after the next epoch boundary (T0), the validator signs T0 and T0 + 1 for the last time and no block from T0 + 2 on, and your own stake comes back in one piece **50 days after T0** (`saicond q validatorregistry held-exits` shows when); your delegators keep the 21-day unbonding, and until your stake is back the validator cannot be unjailed |
+| Commission | check your validator's rate | 5%–20% by default. Check `saicond q stakeengine commission-bounds`. Your declared maximum cannot exceed the ceiling. |
+| PoP rewards | bonded, ACTIVE, compliant and holding Empirical Points | also in the consensus set. Check `saicond q selection active-set`. |
+| Fee distribution | by stake-based consensus power | by actual commit power, including transition limits. The DevNet accepts zero-fee transactions. |
+
+The full table, with the errors you see when a rule refuses you, is
+[MULTINODE-JOIN.md §5](MULTINODE-JOIN.md#5-the-rules-your-validator-meets).
 
 A validator in production sits behind two sentries and never takes the public peer of step 3:
 [MULTINODE-JOIN.md §7](MULTINODE-JOIN.md#run-the-validator-behind-sentries). The steps below are
@@ -290,14 +293,12 @@ ticket, and never photograph it.
 **It worked if** the first command prints `address: saicon1…` (your account address) and the second a
 `saiconvaloper1…` address (your validator address).
 
-### 9. Get 2,100 SCN and the attestation
+### 9. Check your balance and entity attestation
 
-On the DevNet both come from the SAiCoN team. Open a **Node operator question** at
-<https://github.com/saicon-network/saicon/issues/new/choose> with your `saicon1…` address and your
-`saiconvaloper1…` address, and ask for 2,100 SCN (the 2,000 SCN self-bond plus a little to spare)
-and for the attestation of your validator's entity. Send the addresses only, never the mnemonic. The
-explorer's faucet gives 100 SCN per address a day, which is enough for a delegation, not for a
-validator.
+The example uses a 2,000 SCN self-bond. Allow an extra 100 SCN as a buffer. For help with entity
+attestation, open a **Node operator question** at
+<https://github.com/saicon-network/saicon/issues/new/choose>. Share only your public account and
+validator addresses, never your mnemonic.
 
 ```bash
 docker exec $NAME saicond q bank balances <your-saicon1-address> --home $H
@@ -341,7 +342,8 @@ docker exec $NAME saicond q validatorregistry validator <your-saiconvaloper1-add
 **It worked if** the transaction shows `code: 0` (a `code: 0` at broadcast only means the mempool
 took it; the query by hash is the result), and the registry shows `STATUS_BONDING` until the entity
 is attested, then `STATUS_ACTIVE`. The validator earns once it is in the bonded set, `ACTIVE`,
-compliant and has Empirical Points, which accrue over closed epochs of 100 blocks. The reward is paid
+compliant and has Empirical Points, which accrue over closed epochs of 100 blocks. After the
+v0.12.0 upgrade it must also hold a place in the consensus set. The PoP reward is paid
 through the standard staking rewards: commission to you, the rest to your delegators, your own
 self-delegation included. One transaction collects your commission and your self-delegation's
 share:

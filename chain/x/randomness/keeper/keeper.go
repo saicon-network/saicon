@@ -36,10 +36,11 @@ type Keeper struct {
 	Designated collections.Map[[]byte, string]
 	// Submissions holds this round's verified submissions, by entity id.
 	Submissions collections.Map[string, types.Submission]
-	// draws is the history of closed rounds. It is unexported on purpose: the
-	// draw is shadow-only, and no keeper method returns a draw or a winner
-	// (spec §10.3). The gRPC query service, events and genesis export read it
-	// from inside this package.
+	// draws is the history of closed rounds. It is unexported on purpose: no
+	// keeper method returns a draw or a winner (spec §10.3). The gRPC query
+	// service, events and genesis export read it from inside this package;
+	// since S11 x/selection reads a closed round's seed through
+	// seed_reader.go and makes its own draw from it.
 	draws collections.Map[uint64, types.Draw]
 
 	er types.EntityregistryKeeper

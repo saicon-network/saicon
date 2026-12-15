@@ -7,6 +7,7 @@ import (
 	cosmossdk_io_math "cosmossdk.io/math"
 	fmt "fmt"
 	_ "github.com/cosmos/cosmos-proto"
+	_ "github.com/cosmos/cosmos-sdk/types/tx/amino"
 	_ "github.com/cosmos/gogoproto/gogoproto"
 	proto "github.com/cosmos/gogoproto/proto"
 	github_com_cosmos_gogoproto_types "github.com/cosmos/gogoproto/types"
@@ -44,6 +45,62 @@ type ParticipationScoreSnapshot struct {
 	// 0-100. A snapshot written before the WARP engine has none: absent means
 	// unknown, never zero, which is why the field is nullable.
 	Warp *cosmossdk_io_math.LegacyDec `protobuf:"bytes,9,opt,name=warp,proto3,customtype=cosmossdk.io/math.LegacyDec" json:"warp,omitempty"`
+	// ps_version is 2 on a snapshot scored by PS v2, 0 before it.
+	PsVersion uint32 `protobuf:"varint,10,opt,name=ps_version,json=psVersion,proto3" json:"ps_version,omitempty"`
+	// uptime_signal, block_quality_signal and governance_signal are the three
+	// PS inputs, each on 0-100. Absent means the signal had no input for this
+	// validator in this epoch and was dropped from the weighted sum; it never
+	// means 0.
+	UptimeSignal       *cosmossdk_io_math.LegacyDec `protobuf:"bytes,11,opt,name=uptime_signal,json=uptimeSignal,proto3,customtype=cosmossdk.io/math.LegacyDec" json:"uptime_signal,omitempty"`
+	BlockQualitySignal *cosmossdk_io_math.LegacyDec `protobuf:"bytes,12,opt,name=block_quality_signal,json=blockQualitySignal,proto3,customtype=cosmossdk.io/math.LegacyDec" json:"block_quality_signal,omitempty"`
+	GovernanceSignal   *cosmossdk_io_math.LegacyDec `protobuf:"bytes,13,opt,name=governance_signal,json=governanceSignal,proto3,customtype=cosmossdk.io/math.LegacyDec" json:"governance_signal,omitempty"`
+	// weight_uptime, weight_block_quality and weight_governance are the weights
+	// the PS used, renormalised over the signals with input: 0.50/0.35/0.15 when
+	// all three have input, 0 for a dropped signal, all 0 when no PS was
+	// computed (telemetry grace). Absent before v0.12.0.
+	WeightUptime       *cosmossdk_io_math.LegacyDec `protobuf:"bytes,14,opt,name=weight_uptime,json=weightUptime,proto3,customtype=cosmossdk.io/math.LegacyDec" json:"weight_uptime,omitempty"`
+	WeightBlockQuality *cosmossdk_io_math.LegacyDec `protobuf:"bytes,15,opt,name=weight_block_quality,json=weightBlockQuality,proto3,customtype=cosmossdk.io/math.LegacyDec" json:"weight_block_quality,omitempty"`
+	WeightGovernance   *cosmossdk_io_math.LegacyDec `protobuf:"bytes,16,opt,name=weight_governance,json=weightGovernance,proto3,customtype=cosmossdk.io/math.LegacyDec" json:"weight_governance,omitempty"`
+	// ps is the Participation Score of the epoch on 0-100: the weighted sum of
+	// the signals with input. computed_score is ps / 100. Absent when there was
+	// no evidence (telemetry grace) and before v0.12.0.
+	Ps *cosmossdk_io_math.LegacyDec `protobuf:"bytes,17,opt,name=ps,proto3,customtype=cosmossdk.io/math.LegacyDec" json:"ps,omitempty"`
+	// outage is true when the epoch was a network-wide outage: no validator's
+	// WARP moved in it, in either direction. The same for every snapshot of the
+	// epoch.
+	Outage bool `protobuf:"varint,18,opt,name=outage,proto3" json:"outage,omitempty"`
+	// telemetry_missing is true when the validator had fewer uptime
+	// observations in the epoch than count as evidence: a tenth of the most any
+	// scored validator had, and at least one. Usually it had none, being in no
+	// commit the chain saw; a validator that entered the set in the epoch's last
+	// blocks has too few as well.
+	TelemetryMissing bool `protobuf:"varint,19,opt,name=telemetry_missing,json=telemetryMissing,proto3" json:"telemetry_missing,omitempty"`
+	// telemetry_grace is true on an epoch with missing telemetry that counts as
+	// no evidence: no PS, WARP unchanged, no EP earned. That is every such epoch
+	// except the second or later of a run (consecutive epochs with missing
+	// telemetry) in which the validator signed none of the epoch's blocks; that
+	// epoch scores 0. A single signature in a short epoch is enough for grace.
+	TelemetryGrace bool `protobuf:"varint,20,opt,name=telemetry_grace,json=telemetryGrace,proto3" json:"telemetry_grace,omitempty"`
+	// blocks_proposed is the number of the epoch's blocks whose header names
+	// the validator as proposer.
+	BlocksProposed uint64 `protobuf:"varint,21,opt,name=blocks_proposed,json=blocksProposed,proto3" json:"blocks_proposed,omitempty"`
+	// proposer_turns_expected is the sum, over the epoch's blocks, of the
+	// validator's share of the voting power in the commit the block carried:
+	// the turns proportional proposer selection would have given it. It is also
+	// the validator's power in the outage rule.
+	ProposerTurnsExpected *cosmossdk_io_math.LegacyDec `protobuf:"bytes,22,opt,name=proposer_turns_expected,json=proposerTurnsExpected,proto3,customtype=cosmossdk.io/math.LegacyDec" json:"proposer_turns_expected,omitempty"`
+	// gov_proposals is the number of governance proposals whose voting period
+	// overlapped the epoch; gov_proposals_voted is how many of them the
+	// validator's operator account had voted on by the epoch's end. A vote on a
+	// proposal still in its voting period counts only while x/gov still holds
+	// it.
+	GovProposals      uint64 `protobuf:"varint,23,opt,name=gov_proposals,json=govProposals,proto3" json:"gov_proposals,omitempty"`
+	GovProposalsVoted uint64 `protobuf:"varint,24,opt,name=gov_proposals_voted,json=govProposalsVoted,proto3" json:"gov_proposals_voted,omitempty"`
+	// reentered_set is true when the validator was missing from a commit of the
+	// epoch after its first one: it left the CometBFT set and entered it again,
+	// or entered it more than once. Proposer selection restarts a validator that
+	// enters the set, so its block quality has no input for the epoch.
+	ReenteredSet bool `protobuf:"varint,25,opt,name=reentered_set,json=reenteredSet,proto3" json:"reentered_set,omitempty"`
 }
 
 func (m *ParticipationScoreSnapshot) Reset()         { *m = ParticipationScoreSnapshot{} }
@@ -121,6 +178,165 @@ func (m *ParticipationScoreSnapshot) GetComputedAt() time.Time {
 	return time.Time{}
 }
 
+func (m *ParticipationScoreSnapshot) GetPsVersion() uint32 {
+	if m != nil {
+		return m.PsVersion
+	}
+	return 0
+}
+
+func (m *ParticipationScoreSnapshot) GetOutage() bool {
+	if m != nil {
+		return m.Outage
+	}
+	return false
+}
+
+func (m *ParticipationScoreSnapshot) GetTelemetryMissing() bool {
+	if m != nil {
+		return m.TelemetryMissing
+	}
+	return false
+}
+
+func (m *ParticipationScoreSnapshot) GetTelemetryGrace() bool {
+	if m != nil {
+		return m.TelemetryGrace
+	}
+	return false
+}
+
+func (m *ParticipationScoreSnapshot) GetBlocksProposed() uint64 {
+	if m != nil {
+		return m.BlocksProposed
+	}
+	return 0
+}
+
+func (m *ParticipationScoreSnapshot) GetGovProposals() uint64 {
+	if m != nil {
+		return m.GovProposals
+	}
+	return 0
+}
+
+func (m *ParticipationScoreSnapshot) GetGovProposalsVoted() uint64 {
+	if m != nil {
+		return m.GovProposalsVoted
+	}
+	return 0
+}
+
+func (m *ParticipationScoreSnapshot) GetReenteredSet() bool {
+	if m != nil {
+		return m.ReenteredSet
+	}
+	return false
+}
+
+// ProposerTurns is one validator's expected proposer turns in the epoch in
+// progress (genesis only).
+type ProposerTurns struct {
+	ValidatorAddress string                      `protobuf:"bytes,1,opt,name=validator_address,json=validatorAddress,proto3" json:"validator_address,omitempty"`
+	Turns            cosmossdk_io_math.LegacyDec `protobuf:"bytes,2,opt,name=turns,proto3,customtype=cosmossdk.io/math.LegacyDec" json:"turns"`
+}
+
+func (m *ProposerTurns) Reset()         { *m = ProposerTurns{} }
+func (m *ProposerTurns) String() string { return proto.CompactTextString(m) }
+func (*ProposerTurns) ProtoMessage()    {}
+func (*ProposerTurns) Descriptor() ([]byte, []int) {
+	return fileDescriptor_3e879d6b7a0ae098, []int{1}
+}
+func (m *ProposerTurns) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *ProposerTurns) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_ProposerTurns.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *ProposerTurns) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_ProposerTurns.Merge(m, src)
+}
+func (m *ProposerTurns) XXX_Size() int {
+	return m.Size()
+}
+func (m *ProposerTurns) XXX_DiscardUnknown() {
+	xxx_messageInfo_ProposerTurns.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_ProposerTurns proto.InternalMessageInfo
+
+func (m *ProposerTurns) GetValidatorAddress() string {
+	if m != nil {
+		return m.ValidatorAddress
+	}
+	return ""
+}
+
+// GovVoteRecord is a vote x/participation recorded at vote time: the operator
+// account of validator_address voted on proposal_id. x/gov deletes its own
+// votes at tally, so this record is what the governance signal reads. It lives
+// until the proposal leaves its voting period.
+type GovVoteRecord struct {
+	ProposalId       uint64 `protobuf:"varint,1,opt,name=proposal_id,json=proposalId,proto3" json:"proposal_id,omitempty"`
+	ValidatorAddress string `protobuf:"bytes,2,opt,name=validator_address,json=validatorAddress,proto3" json:"validator_address,omitempty"`
+}
+
+func (m *GovVoteRecord) Reset()         { *m = GovVoteRecord{} }
+func (m *GovVoteRecord) String() string { return proto.CompactTextString(m) }
+func (*GovVoteRecord) ProtoMessage()    {}
+func (*GovVoteRecord) Descriptor() ([]byte, []int) {
+	return fileDescriptor_3e879d6b7a0ae098, []int{2}
+}
+func (m *GovVoteRecord) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *GovVoteRecord) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_GovVoteRecord.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *GovVoteRecord) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_GovVoteRecord.Merge(m, src)
+}
+func (m *GovVoteRecord) XXX_Size() int {
+	return m.Size()
+}
+func (m *GovVoteRecord) XXX_DiscardUnknown() {
+	xxx_messageInfo_GovVoteRecord.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_GovVoteRecord proto.InternalMessageInfo
+
+func (m *GovVoteRecord) GetProposalId() uint64 {
+	if m != nil {
+		return m.ProposalId
+	}
+	return 0
+}
+
+func (m *GovVoteRecord) GetValidatorAddress() string {
+	if m != nil {
+		return m.ValidatorAddress
+	}
+	return ""
+}
+
 // WarpState is a validator's WARP reputation (ADR-0009 §2): an asymmetric
 // smoother of the Participation Score that falls fast and recovers slowly.
 type WarpState struct {
@@ -136,7 +352,7 @@ func (m *WarpState) Reset()         { *m = WarpState{} }
 func (m *WarpState) String() string { return proto.CompactTextString(m) }
 func (*WarpState) ProtoMessage()    {}
 func (*WarpState) Descriptor() ([]byte, []int) {
-	return fileDescriptor_3e879d6b7a0ae098, []int{1}
+	return fileDescriptor_3e879d6b7a0ae098, []int{3}
 }
 func (m *WarpState) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -191,7 +407,7 @@ func (m *EmpiricalPointsState) Reset()         { *m = EmpiricalPointsState{} }
 func (m *EmpiricalPointsState) String() string { return proto.CompactTextString(m) }
 func (*EmpiricalPointsState) ProtoMessage()    {}
 func (*EmpiricalPointsState) Descriptor() ([]byte, []int) {
-	return fileDescriptor_3e879d6b7a0ae098, []int{2}
+	return fileDescriptor_3e879d6b7a0ae098, []int{4}
 }
 func (m *EmpiricalPointsState) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -236,6 +452,8 @@ func (m *EmpiricalPointsState) GetLastEpochUpdate() uint64 {
 
 func init() {
 	proto.RegisterType((*ParticipationScoreSnapshot)(nil), "chain.participation.v1.ParticipationScoreSnapshot")
+	proto.RegisterType((*ProposerTurns)(nil), "chain.participation.v1.ProposerTurns")
+	proto.RegisterType((*GovVoteRecord)(nil), "chain.participation.v1.GovVoteRecord")
 	proto.RegisterType((*WarpState)(nil), "chain.participation.v1.WarpState")
 	proto.RegisterType((*EmpiricalPointsState)(nil), "chain.participation.v1.EmpiricalPointsState")
 }
@@ -245,45 +463,68 @@ func init() {
 }
 
 var fileDescriptor_3e879d6b7a0ae098 = []byte{
-	// 593 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xac, 0x54, 0xcd, 0x6e, 0xd3, 0x4c,
-	0x14, 0x8d, 0xbf, 0x2f, 0xfd, 0xc9, 0x94, 0xfe, 0x64, 0x14, 0x90, 0x1b, 0x84, 0x13, 0x85, 0x4d,
-	0x04, 0x8a, 0xad, 0xc0, 0x96, 0x4d, 0xa2, 0x06, 0x14, 0x09, 0xa4, 0xc8, 0x81, 0x82, 0xba, 0xb1,
-	0x26, 0xe3, 0xa9, 0x33, 0x8a, 0xed, 0x19, 0x79, 0xc6, 0x2e, 0x7d, 0x8b, 0x3e, 0x0c, 0x82, 0x57,
-	0xe8, 0xb2, 0x62, 0x05, 0x2c, 0x02, 0x4a, 0x5e, 0x04, 0x79, 0xec, 0xa4, 0xa6, 0xac, 0xa8, 0xba,
-	0xf3, 0x3d, 0xf7, 0xdc, 0xeb, 0x39, 0xf7, 0x1e, 0x5d, 0xd0, 0xc2, 0x53, 0x44, 0x43, 0x8b, 0xa3,
-	0x48, 0x52, 0x4c, 0x39, 0x92, 0x94, 0x85, 0x56, 0xd2, 0xb5, 0xe4, 0x39, 0x27, 0xc2, 0xe4, 0x11,
-	0x93, 0x0c, 0x3e, 0x50, 0x1c, 0xf3, 0x0f, 0x8e, 0x99, 0x74, 0xeb, 0x87, 0x98, 0x89, 0x80, 0x09,
-	0x47, 0xb1, 0xac, 0x2c, 0xc8, 0x4a, 0xea, 0x35, 0x8f, 0x79, 0x2c, 0xc3, 0xd3, 0xaf, 0x1c, 0x6d,
-	0x78, 0x8c, 0x79, 0x3e, 0xb1, 0x54, 0x34, 0x89, 0x4f, 0x2d, 0x49, 0x03, 0x22, 0x24, 0x0a, 0x78,
-	0x46, 0x68, 0x7d, 0x29, 0x83, 0xfa, 0xa8, 0xf8, 0x9b, 0x31, 0x66, 0x11, 0x19, 0x87, 0x88, 0x8b,
-	0x29, 0x93, 0xb0, 0x07, 0xaa, 0x09, 0xf2, 0xa9, 0x8b, 0x24, 0x8b, 0x1c, 0xe4, 0xba, 0x11, 0x11,
-	0x42, 0xd7, 0x9a, 0x5a, 0xbb, 0xd2, 0xaf, 0x2d, 0xe6, 0x8d, 0x83, 0xe3, 0x55, 0xb2, 0x97, 0xe5,
-	0xec, 0x83, 0xe4, 0x06, 0x02, 0x0f, 0xc1, 0x36, 0xe1, 0x0c, 0x4f, 0x1d, 0xea, 0xea, 0xff, 0x35,
-	0xb5, 0x76, 0xd9, 0xde, 0x52, 0xf1, 0xd0, 0x85, 0x8f, 0xc1, 0xee, 0xc4, 0x67, 0x78, 0x26, 0x1c,
-	0x41, 0xbd, 0x90, 0xb8, 0xfa, 0xff, 0x2a, 0x7f, 0x2f, 0x03, 0xc7, 0x0a, 0x2b, 0x90, 0x02, 0x2a,
-	0x04, 0x71, 0xf5, 0x72, 0x91, 0xf4, 0x46, 0x61, 0xb0, 0x03, 0x60, 0xc2, 0x24, 0x11, 0xce, 0xf5,
-	0xc8, 0x88, 0xab, 0x6f, 0x28, 0x66, 0x55, 0x65, 0x46, 0x85, 0x04, 0x3c, 0x01, 0xfb, 0x31, 0x4f,
-	0x47, 0xe1, 0x9c, 0x46, 0x08, 0xa7, 0xb2, 0xf5, 0x4d, 0x25, 0xaa, 0x7b, 0x39, 0x6f, 0x94, 0x7e,
-	0xcc, 0x1b, 0x0f, 0xb3, 0xd9, 0x0a, 0x77, 0x66, 0x52, 0x66, 0x05, 0x48, 0x4e, 0xcd, 0xd7, 0xc4,
-	0x43, 0xf8, 0xfc, 0x88, 0xe0, 0xaf, 0x9f, 0x3a, 0x20, 0x1f, 0xfd, 0x11, 0xc1, 0xf6, 0x5e, 0xd6,
-	0xe9, 0x65, 0xde, 0x08, 0x7e, 0x00, 0x7b, 0x98, 0x05, 0x3c, 0x96, 0xc4, 0x75, 0x44, 0x3a, 0x4c,
-	0x7d, 0xeb, 0xb6, 0xad, 0x77, 0x57, 0x8d, 0xd4, 0x52, 0xe0, 0x00, 0xec, 0xac, 0x3b, 0x23, 0xa9,
-	0x6f, 0x37, 0xb5, 0xf6, 0xce, 0xb3, 0xba, 0x99, 0xad, 0xd8, 0x5c, 0xad, 0xd8, 0x7c, 0xbb, 0x5a,
-	0x71, 0x7f, 0x3b, 0xfd, 0xe5, 0xc5, 0xcf, 0x86, 0x66, 0x83, 0x55, 0x61, 0x4f, 0xc2, 0x01, 0x28,
-	0x9f, 0xa1, 0x88, 0xeb, 0x95, 0xf5, 0xb3, 0xb4, 0x7f, 0x7b, 0x96, 0x2a, 0x6f, 0x7d, 0xd6, 0x40,
-	0xe5, 0x3d, 0x8a, 0xf8, 0x58, 0x22, 0x49, 0xee, 0xc2, 0x28, 0xaf, 0xc0, 0x46, 0x82, 0xfc, 0x98,
-	0x28, 0x97, 0xdc, 0x6a, 0x5e, 0x59, 0x3d, 0x7c, 0x04, 0x80, 0x8f, 0x84, 0x74, 0x94, 0xcd, 0x72,
-	0x4f, 0x55, 0x52, 0x64, 0x90, 0x02, 0xad, 0xef, 0x1a, 0xa8, 0x0d, 0x02, 0x4e, 0x23, 0x8a, 0x91,
-	0x3f, 0x62, 0x34, 0x94, 0xe2, 0xce, 0x34, 0xd8, 0x60, 0x0f, 0x61, 0x1c, 0x07, 0xb1, 0x9f, 0xfa,
-	0xcc, 0x21, 0x3c, 0x17, 0xf3, 0x34, 0x17, 0x73, 0xff, 0x6f, 0x31, 0xc3, 0x50, 0x16, 0x64, 0x0c,
-	0x43, 0x69, 0xef, 0x16, 0x5a, 0x0c, 0x38, 0x7c, 0x02, 0xaa, 0xd7, 0x72, 0x9c, 0x98, 0xbb, 0x48,
-	0x92, 0x5c, 0xd5, 0xfe, 0x5a, 0xd5, 0x3b, 0x05, 0xf7, 0x8f, 0x2f, 0x17, 0x86, 0x76, 0xb5, 0x30,
-	0xb4, 0x5f, 0x0b, 0x43, 0xbb, 0x58, 0x1a, 0xa5, 0xab, 0xa5, 0x51, 0xfa, 0xb6, 0x34, 0x4a, 0x27,
-	0x2f, 0x3c, 0x2a, 0xa7, 0xf1, 0xc4, 0xc4, 0x2c, 0xb0, 0x04, 0xa2, 0x98, 0x85, 0x9d, 0x90, 0xc8,
-	0x33, 0x16, 0xcd, 0xf2, 0xd0, 0xca, 0xee, 0xd2, 0xc7, 0x1b, 0x97, 0x49, 0x9d, 0xa5, 0xc9, 0xa6,
-	0x72, 0xd7, 0xf3, 0xdf, 0x01, 0x00, 0x00, 0xff, 0xff, 0xee, 0x7a, 0xee, 0xb8, 0xbd, 0x04, 0x00,
-	0x00,
+	// 969 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xac, 0x56, 0x4f, 0x4f, 0x1c, 0x37,
+	0x14, 0x67, 0x68, 0x20, 0x60, 0x18, 0x60, 0x1d, 0x48, 0x0c, 0x55, 0x76, 0xd1, 0xb6, 0x07, 0x44,
+	0xc5, 0xae, 0x48, 0xd5, 0x5b, 0x2f, 0xa0, 0x6c, 0x11, 0x52, 0x23, 0x6d, 0x77, 0x93, 0x6d, 0x95,
+	0x43, 0x47, 0xc6, 0xe3, 0xcc, 0x5a, 0xcc, 0x8c, 0x5d, 0xdb, 0x33, 0x84, 0x4f, 0xd0, 0x6b, 0xee,
+	0xfd, 0x02, 0x3d, 0xf6, 0x50, 0xf5, 0x33, 0xe4, 0x18, 0xf5, 0xd4, 0xf6, 0x40, 0x2b, 0x38, 0xf4,
+	0x6b, 0x54, 0xfe, 0x33, 0xcb, 0x90, 0xf6, 0xc2, 0x96, 0x0b, 0xc2, 0xef, 0xf7, 0xde, 0xcf, 0xef,
+	0xf7, 0xf3, 0xea, 0xbd, 0x01, 0x6d, 0x32, 0xc6, 0x2c, 0xef, 0x0a, 0x2c, 0x35, 0x23, 0x4c, 0x60,
+	0xcd, 0x78, 0xde, 0x2d, 0xf7, 0xbb, 0xfa, 0x5c, 0x50, 0xd5, 0x11, 0x92, 0x6b, 0x0e, 0x1f, 0xda,
+	0x9c, 0xce, 0x8d, 0x9c, 0x4e, 0xb9, 0xbf, 0xd5, 0xc0, 0x19, 0xcb, 0x79, 0xd7, 0xfe, 0x75, 0xa9,
+	0x5b, 0x9b, 0x84, 0xab, 0x8c, 0xab, 0xc8, 0x9e, 0xba, 0xee, 0xe0, 0xa1, 0xf5, 0x84, 0x27, 0xdc,
+	0xc5, 0xcd, 0x7f, 0x3e, 0xda, 0x4a, 0x38, 0x4f, 0x52, 0xda, 0xb5, 0xa7, 0x93, 0xe2, 0x55, 0x57,
+	0xb3, 0x8c, 0x2a, 0x8d, 0x33, 0xe1, 0x12, 0xda, 0xdf, 0x87, 0x60, 0xab, 0x5f, 0xbf, 0x79, 0x48,
+	0xb8, 0xa4, 0xc3, 0x1c, 0x0b, 0x35, 0xe6, 0x1a, 0x1e, 0x80, 0x46, 0x89, 0x53, 0x16, 0x63, 0xcd,
+	0x65, 0x84, 0xe3, 0x58, 0x52, 0xa5, 0x50, 0xb0, 0x1d, 0xec, 0x2c, 0x1e, 0xae, 0x5f, 0x5e, 0xb4,
+	0xd6, 0x46, 0x15, 0x78, 0xe0, 0xb0, 0xc1, 0x5a, 0xf9, 0x5e, 0x04, 0x6e, 0x82, 0x05, 0x2a, 0x38,
+	0x19, 0x47, 0x2c, 0x46, 0xb3, 0xdb, 0xc1, 0xce, 0xbd, 0xc1, 0x7d, 0x7b, 0x3e, 0x8e, 0xe1, 0x47,
+	0x20, 0x3c, 0x49, 0x39, 0x39, 0x55, 0x91, 0x62, 0x49, 0x4e, 0x63, 0xf4, 0x81, 0xc5, 0x97, 0x5d,
+	0x70, 0x68, 0x63, 0xb5, 0xa4, 0x8c, 0x29, 0x45, 0x63, 0x74, 0xaf, 0x9e, 0xf4, 0xcc, 0xc6, 0xe0,
+	0x1e, 0x80, 0x25, 0xd7, 0x54, 0x45, 0xd7, 0x2e, 0xd2, 0x18, 0xcd, 0xd9, 0xcc, 0x86, 0x45, 0xfa,
+	0x35, 0x00, 0xbe, 0x04, 0xab, 0x85, 0x30, 0x56, 0x44, 0xaf, 0x24, 0x26, 0x46, 0x36, 0x9a, 0xb7,
+	0xa2, 0xf6, 0xdf, 0x5e, 0xb4, 0x66, 0xfe, 0xb8, 0x68, 0x7d, 0xe8, 0xbc, 0x55, 0xf1, 0x69, 0x87,
+	0xf1, 0x6e, 0x86, 0xf5, 0xb8, 0xf3, 0x25, 0x4d, 0x30, 0x39, 0x7f, 0x4a, 0xc9, 0xaf, 0x3f, 0xef,
+	0x01, 0x6f, 0xfd, 0x53, 0x4a, 0x06, 0x2b, 0x8e, 0xe9, 0x0b, 0x4f, 0x04, 0xbf, 0x01, 0x2b, 0x84,
+	0x67, 0xa2, 0xd0, 0x34, 0x8e, 0x94, 0x31, 0x13, 0xdd, 0x9f, 0x96, 0x3a, 0xac, 0x88, 0xec, 0xa3,
+	0xc0, 0x1e, 0x58, 0x9a, 0x30, 0x63, 0x8d, 0x16, 0xb6, 0x83, 0x9d, 0xa5, 0x27, 0x5b, 0x1d, 0xf7,
+	0xc4, 0x9d, 0xea, 0x89, 0x3b, 0xcf, 0xab, 0x27, 0x3e, 0x5c, 0x30, 0x57, 0xbe, 0xf9, 0xb3, 0x15,
+	0x0c, 0x40, 0x55, 0x78, 0xa0, 0x61, 0x0f, 0xdc, 0x3b, 0xc3, 0x52, 0xa0, 0xc5, 0x49, 0x5b, 0xc1,
+	0xed, 0xda, 0xb2, 0xe5, 0xf0, 0x63, 0x00, 0x84, 0x8a, 0x4a, 0x2a, 0x95, 0xb1, 0x0f, 0x6c, 0x07,
+	0x3b, 0xe1, 0xe1, 0xdc, 0x8f, 0x7f, 0xff, 0xb4, 0x1b, 0x0c, 0x16, 0x85, 0x1a, 0xb9, 0x38, 0x1c,
+	0x81, 0xd0, 0x3b, 0x6d, 0x9e, 0x18, 0xa7, 0x68, 0x69, 0xda, 0x5b, 0x97, 0x1d, 0xcf, 0xd0, 0xd2,
+	0x40, 0x02, 0xd6, 0xed, 0x0f, 0x20, 0xfa, 0xae, 0xc0, 0x29, 0xd3, 0xe7, 0x15, 0xfd, 0xf2, 0xb4,
+	0xf4, 0xd0, 0xd2, 0x7d, 0xe5, 0xd8, 0xfc, 0x25, 0xdf, 0x82, 0x46, 0xc2, 0x4b, 0x2a, 0x73, 0x9c,
+	0x93, 0x89, 0x80, 0x70, 0xda, 0x1b, 0xd6, 0xae, 0xb9, 0x3c, 0xff, 0x08, 0x84, 0x67, 0x94, 0x25,
+	0x63, 0x1d, 0x39, 0x6d, 0x68, 0x65, 0x6a, 0x73, 0x1c, 0xcf, 0x0b, 0x4b, 0x63, 0xcc, 0xf1, 0xbc,
+	0x37, 0x3c, 0x42, 0xab, 0x53, 0x9b, 0xe3, 0xe8, 0x0e, 0x6b, 0x16, 0x19, 0x73, 0xfc, 0x25, 0xd7,
+	0xba, 0xd0, 0xda, 0xd4, 0xe6, 0x38, 0xae, 0xa3, 0x09, 0x15, 0x3c, 0x00, 0xb3, 0x42, 0xa1, 0xc6,
+	0xb4, 0x84, 0xb3, 0x42, 0xc1, 0xc7, 0x60, 0x9e, 0x17, 0x1a, 0x27, 0x14, 0xc1, 0xed, 0x60, 0x67,
+	0xa1, 0xfa, 0x79, 0xfa, 0x20, 0x7c, 0x02, 0x1a, 0x9a, 0xa6, 0x34, 0xa3, 0x5a, 0x9e, 0xdb, 0xe1,
+	0xc2, 0xf2, 0x04, 0x3d, 0xa8, 0x67, 0xae, 0x4d, 0xf0, 0x67, 0x0e, 0x86, 0x1d, 0xb0, 0x7a, 0x5d,
+	0x93, 0x48, 0x4c, 0x28, 0x5a, 0xaf, 0x57, 0xac, 0x4c, 0xd0, 0x23, 0x03, 0x9a, 0x7c, 0x3f, 0xbd,
+	0x84, 0xe4, 0x82, 0x9b, 0xf9, 0xb5, 0x61, 0xa6, 0xd2, 0x24, 0xdf, 0xa1, 0x7d, 0x0f, 0x42, 0x06,
+	0x1e, 0xf9, 0x44, 0x19, 0xe9, 0x42, 0xe6, 0x2a, 0xa2, 0xaf, 0x05, 0x25, 0x66, 0x9a, 0x3d, 0x9c,
+	0xd6, 0x8a, 0x8d, 0x8a, 0xf1, 0xb9, 0x21, 0xec, 0x79, 0x3e, 0xb8, 0x0b, 0xc2, 0x84, 0x97, 0xbe,
+	0x2f, 0x9c, 0x2a, 0xf4, 0xa8, 0xde, 0xd8, 0x72, 0xc2, 0xcb, 0x7e, 0x05, 0xc1, 0xcf, 0xc0, 0x83,
+	0x1b, 0xb9, 0x91, 0x99, 0xa9, 0x31, 0x42, 0xf5, 0x8a, 0x46, 0xbd, 0x62, 0xc4, 0xfd, 0x15, 0x92,
+	0xd2, 0x5c, 0x53, 0x69, 0x86, 0x21, 0xd5, 0x68, 0xb3, 0xee, 0xd5, 0xf2, 0x04, 0x1b, 0x52, 0xdd,
+	0xfe, 0x21, 0x00, 0x61, 0xbf, 0xde, 0xe8, 0x5d, 0x2c, 0x9f, 0x23, 0x30, 0x67, 0x5d, 0x44, 0xb3,
+	0x13, 0xf3, 0x6e, 0x39, 0x83, 0x5d, 0x7d, 0x5b, 0x81, 0xf0, 0x88, 0x97, 0x46, 0xd5, 0x80, 0x12,
+	0x2e, 0x63, 0xd8, 0x02, 0x4b, 0x95, 0x1b, 0x66, 0xb3, 0x05, 0x76, 0xd5, 0x80, 0x2a, 0x74, 0x1c,
+	0xff, 0x77, 0xf7, 0xb3, 0xb7, 0xe9, 0xbe, 0xfd, 0x4b, 0x00, 0x16, 0xbf, 0xc6, 0x52, 0x0c, 0x35,
+	0xd6, 0xf4, 0x8e, 0xec, 0x28, 0x71, 0x5a, 0xd0, 0xff, 0x61, 0x87, 0xad, 0x87, 0x8f, 0x01, 0x48,
+	0xb1, 0xd2, 0x91, 0xdd, 0xe4, 0x7e, 0x6d, 0x2f, 0x9a, 0x48, 0xcf, 0x04, 0xda, 0xbf, 0x07, 0x60,
+	0xbd, 0x97, 0x09, 0x26, 0x19, 0xc1, 0x69, 0x9f, 0xb3, 0x5c, 0xab, 0x3b, 0xd3, 0x30, 0x00, 0x2b,
+	0x98, 0x90, 0x22, 0x2b, 0x52, 0xb3, 0xca, 0x23, 0x2a, 0xbc, 0x98, 0x4f, 0xbc, 0x98, 0x8d, 0x7f,
+	0x8b, 0x39, 0xce, 0x75, 0x4d, 0xc6, 0x71, 0xae, 0x07, 0x61, 0x8d, 0xa2, 0x27, 0xe0, 0x2e, 0x68,
+	0x5c, 0xcb, 0x89, 0x0a, 0x11, 0x63, 0x4d, 0xbd, 0xaa, 0xd5, 0x89, 0xaa, 0x17, 0x36, 0x7c, 0x38,
+	0x7a, 0x7b, 0xd9, 0x0c, 0xde, 0x5d, 0x36, 0x83, 0xbf, 0x2e, 0x9b, 0xc1, 0x9b, 0xab, 0xe6, 0xcc,
+	0xbb, 0xab, 0xe6, 0xcc, 0x6f, 0x57, 0xcd, 0x99, 0x97, 0x9f, 0x27, 0x4c, 0x8f, 0x8b, 0x93, 0x0e,
+	0xe1, 0x59, 0x57, 0x61, 0x46, 0x78, 0xbe, 0x97, 0x53, 0x7d, 0xc6, 0xe5, 0xa9, 0x3f, 0x76, 0xdd,
+	0xd7, 0xe0, 0xeb, 0xf7, 0xbe, 0x07, 0xed, 0xc7, 0xe0, 0xc9, 0xbc, 0x5d, 0xe0, 0x9f, 0xfe, 0x33,
+	0x00, 0x2d, 0xe2, 0x14, 0xf5, 0x33, 0x0a, 0x00, 0x00,
 }
 
 func (m *ParticipationScoreSnapshot) Marshal() (dAtA []byte, err error) {
@@ -306,6 +547,182 @@ func (m *ParticipationScoreSnapshot) MarshalToSizedBuffer(dAtA []byte) (int, err
 	_ = i
 	var l int
 	_ = l
+	if m.ReenteredSet {
+		i--
+		if m.ReenteredSet {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0xc8
+	}
+	if m.GovProposalsVoted != 0 {
+		i = encodeVarintTypes(dAtA, i, uint64(m.GovProposalsVoted))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0xc0
+	}
+	if m.GovProposals != 0 {
+		i = encodeVarintTypes(dAtA, i, uint64(m.GovProposals))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0xb8
+	}
+	if m.ProposerTurnsExpected != nil {
+		{
+			size := m.ProposerTurnsExpected.Size()
+			i -= size
+			if _, err := m.ProposerTurnsExpected.MarshalTo(dAtA[i:]); err != nil {
+				return 0, err
+			}
+			i = encodeVarintTypes(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0xb2
+	}
+	if m.BlocksProposed != 0 {
+		i = encodeVarintTypes(dAtA, i, uint64(m.BlocksProposed))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0xa8
+	}
+	if m.TelemetryGrace {
+		i--
+		if m.TelemetryGrace {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0xa0
+	}
+	if m.TelemetryMissing {
+		i--
+		if m.TelemetryMissing {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x98
+	}
+	if m.Outage {
+		i--
+		if m.Outage {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x90
+	}
+	if m.Ps != nil {
+		{
+			size := m.Ps.Size()
+			i -= size
+			if _, err := m.Ps.MarshalTo(dAtA[i:]); err != nil {
+				return 0, err
+			}
+			i = encodeVarintTypes(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x8a
+	}
+	if m.WeightGovernance != nil {
+		{
+			size := m.WeightGovernance.Size()
+			i -= size
+			if _, err := m.WeightGovernance.MarshalTo(dAtA[i:]); err != nil {
+				return 0, err
+			}
+			i = encodeVarintTypes(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x82
+	}
+	if m.WeightBlockQuality != nil {
+		{
+			size := m.WeightBlockQuality.Size()
+			i -= size
+			if _, err := m.WeightBlockQuality.MarshalTo(dAtA[i:]); err != nil {
+				return 0, err
+			}
+			i = encodeVarintTypes(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x7a
+	}
+	if m.WeightUptime != nil {
+		{
+			size := m.WeightUptime.Size()
+			i -= size
+			if _, err := m.WeightUptime.MarshalTo(dAtA[i:]); err != nil {
+				return 0, err
+			}
+			i = encodeVarintTypes(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x72
+	}
+	if m.GovernanceSignal != nil {
+		{
+			size := m.GovernanceSignal.Size()
+			i -= size
+			if _, err := m.GovernanceSignal.MarshalTo(dAtA[i:]); err != nil {
+				return 0, err
+			}
+			i = encodeVarintTypes(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x6a
+	}
+	if m.BlockQualitySignal != nil {
+		{
+			size := m.BlockQualitySignal.Size()
+			i -= size
+			if _, err := m.BlockQualitySignal.MarshalTo(dAtA[i:]); err != nil {
+				return 0, err
+			}
+			i = encodeVarintTypes(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x62
+	}
+	if m.UptimeSignal != nil {
+		{
+			size := m.UptimeSignal.Size()
+			i -= size
+			if _, err := m.UptimeSignal.MarshalTo(dAtA[i:]); err != nil {
+				return 0, err
+			}
+			i = encodeVarintTypes(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x5a
+	}
+	if m.PsVersion != 0 {
+		i = encodeVarintTypes(dAtA, i, uint64(m.PsVersion))
+		i--
+		dAtA[i] = 0x50
+	}
 	if m.Warp != nil {
 		{
 			size := m.Warp.Size()
@@ -372,6 +789,81 @@ func (m *ParticipationScoreSnapshot) MarshalToSizedBuffer(dAtA []byte) (int, err
 		i = encodeVarintTypes(dAtA, i, uint64(len(m.ValidatorAddress)))
 		i--
 		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *ProposerTurns) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *ProposerTurns) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *ProposerTurns) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size := m.Turns.Size()
+		i -= size
+		if _, err := m.Turns.MarshalTo(dAtA[i:]); err != nil {
+			return 0, err
+		}
+		i = encodeVarintTypes(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	if len(m.ValidatorAddress) > 0 {
+		i -= len(m.ValidatorAddress)
+		copy(dAtA[i:], m.ValidatorAddress)
+		i = encodeVarintTypes(dAtA, i, uint64(len(m.ValidatorAddress)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *GovVoteRecord) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *GovVoteRecord) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *GovVoteRecord) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.ValidatorAddress) > 0 {
+		i -= len(m.ValidatorAddress)
+		copy(dAtA[i:], m.ValidatorAddress)
+		i = encodeVarintTypes(dAtA, i, uint64(len(m.ValidatorAddress)))
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.ProposalId != 0 {
+		i = encodeVarintTypes(dAtA, i, uint64(m.ProposalId))
+		i--
+		dAtA[i] = 0x8
 	}
 	return len(dAtA) - i, nil
 }
@@ -507,6 +999,93 @@ func (m *ParticipationScoreSnapshot) Size() (n int) {
 	n += 1 + l + sovTypes(uint64(l))
 	if m.Warp != nil {
 		l = m.Warp.Size()
+		n += 1 + l + sovTypes(uint64(l))
+	}
+	if m.PsVersion != 0 {
+		n += 1 + sovTypes(uint64(m.PsVersion))
+	}
+	if m.UptimeSignal != nil {
+		l = m.UptimeSignal.Size()
+		n += 1 + l + sovTypes(uint64(l))
+	}
+	if m.BlockQualitySignal != nil {
+		l = m.BlockQualitySignal.Size()
+		n += 1 + l + sovTypes(uint64(l))
+	}
+	if m.GovernanceSignal != nil {
+		l = m.GovernanceSignal.Size()
+		n += 1 + l + sovTypes(uint64(l))
+	}
+	if m.WeightUptime != nil {
+		l = m.WeightUptime.Size()
+		n += 1 + l + sovTypes(uint64(l))
+	}
+	if m.WeightBlockQuality != nil {
+		l = m.WeightBlockQuality.Size()
+		n += 1 + l + sovTypes(uint64(l))
+	}
+	if m.WeightGovernance != nil {
+		l = m.WeightGovernance.Size()
+		n += 2 + l + sovTypes(uint64(l))
+	}
+	if m.Ps != nil {
+		l = m.Ps.Size()
+		n += 2 + l + sovTypes(uint64(l))
+	}
+	if m.Outage {
+		n += 3
+	}
+	if m.TelemetryMissing {
+		n += 3
+	}
+	if m.TelemetryGrace {
+		n += 3
+	}
+	if m.BlocksProposed != 0 {
+		n += 2 + sovTypes(uint64(m.BlocksProposed))
+	}
+	if m.ProposerTurnsExpected != nil {
+		l = m.ProposerTurnsExpected.Size()
+		n += 2 + l + sovTypes(uint64(l))
+	}
+	if m.GovProposals != 0 {
+		n += 2 + sovTypes(uint64(m.GovProposals))
+	}
+	if m.GovProposalsVoted != 0 {
+		n += 2 + sovTypes(uint64(m.GovProposalsVoted))
+	}
+	if m.ReenteredSet {
+		n += 3
+	}
+	return n
+}
+
+func (m *ProposerTurns) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.ValidatorAddress)
+	if l > 0 {
+		n += 1 + l + sovTypes(uint64(l))
+	}
+	l = m.Turns.Size()
+	n += 1 + l + sovTypes(uint64(l))
+	return n
+}
+
+func (m *GovVoteRecord) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.ProposalId != 0 {
+		n += 1 + sovTypes(uint64(m.ProposalId))
+	}
+	l = len(m.ValidatorAddress)
+	if l > 0 {
 		n += 1 + l + sovTypes(uint64(l))
 	}
 	return n
@@ -827,6 +1406,667 @@ func (m *ParticipationScoreSnapshot) Unmarshal(dAtA []byte) error {
 			if err := m.Warp.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
+			iNdEx = postIndex
+		case 10:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field PsVersion", wireType)
+			}
+			m.PsVersion = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.PsVersion |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 11:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field UptimeSignal", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTypes
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTypes
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			var v cosmossdk_io_math.LegacyDec
+			m.UptimeSignal = &v
+			if err := m.UptimeSignal.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 12:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field BlockQualitySignal", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTypes
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTypes
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			var v cosmossdk_io_math.LegacyDec
+			m.BlockQualitySignal = &v
+			if err := m.BlockQualitySignal.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 13:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field GovernanceSignal", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTypes
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTypes
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			var v cosmossdk_io_math.LegacyDec
+			m.GovernanceSignal = &v
+			if err := m.GovernanceSignal.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 14:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field WeightUptime", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTypes
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTypes
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			var v cosmossdk_io_math.LegacyDec
+			m.WeightUptime = &v
+			if err := m.WeightUptime.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 15:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field WeightBlockQuality", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTypes
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTypes
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			var v cosmossdk_io_math.LegacyDec
+			m.WeightBlockQuality = &v
+			if err := m.WeightBlockQuality.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 16:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field WeightGovernance", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTypes
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTypes
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			var v cosmossdk_io_math.LegacyDec
+			m.WeightGovernance = &v
+			if err := m.WeightGovernance.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 17:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Ps", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTypes
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTypes
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			var v cosmossdk_io_math.LegacyDec
+			m.Ps = &v
+			if err := m.Ps.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 18:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Outage", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.Outage = bool(v != 0)
+		case 19:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field TelemetryMissing", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.TelemetryMissing = bool(v != 0)
+		case 20:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field TelemetryGrace", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.TelemetryGrace = bool(v != 0)
+		case 21:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field BlocksProposed", wireType)
+			}
+			m.BlocksProposed = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.BlocksProposed |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 22:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ProposerTurnsExpected", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTypes
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTypes
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			var v cosmossdk_io_math.LegacyDec
+			m.ProposerTurnsExpected = &v
+			if err := m.ProposerTurnsExpected.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 23:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field GovProposals", wireType)
+			}
+			m.GovProposals = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.GovProposals |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 24:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field GovProposalsVoted", wireType)
+			}
+			m.GovProposalsVoted = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.GovProposalsVoted |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 25:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ReenteredSet", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.ReenteredSet = bool(v != 0)
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTypes(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTypes
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *ProposerTurns) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTypes
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: ProposerTurns: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: ProposerTurns: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ValidatorAddress", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTypes
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTypes
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.ValidatorAddress = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Turns", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTypes
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTypes
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Turns.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTypes(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTypes
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *GovVoteRecord) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTypes
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: GovVoteRecord: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: GovVoteRecord: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ProposalId", wireType)
+			}
+			m.ProposalId = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.ProposalId |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ValidatorAddress", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTypes
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTypes
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTypes
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.ValidatorAddress = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		default:
 			iNdEx = preIndex

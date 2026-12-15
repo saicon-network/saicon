@@ -76,6 +76,7 @@ const (
 	reasonNonCompliant      = "non-compliant"
 	reasonEPZero            = "EP=0"
 	reasonDisabled          = "emission disabled"
+	reasonNotInConsensusSet = "not in the consensus set"
 	reasonCapReached        = "max supply reached"
 	reasonNoBudget          = "no security budget this epoch"
 	reasonFeesCoveredBudget = "gas fees covered the epoch budget; paid via distribution"
@@ -339,6 +340,21 @@ func (k Keeper) classify(ctx context.Context, epochID uint64, enabled bool) ([]s
 		if reason := g.reason(); reason != "" {
 			iterErr = k.denied(ctx, epochID, valAddr, reason)
 			return iterErr != nil
+		}
+		// S11: a fourth condition, after the three gates. A bonded validator
+		// outside the consensus set signs nothing and earns no PoP reward. In
+		// stock mode a bonded validator is outside it only while it waits to
+		// enter (pending in the active-set query).
+		if k.consensusSet != nil {
+			in, e := k.consensusSet.InConsensusSet(ctx, valAddr)
+			if e != nil {
+				iterErr = e
+				return true
+			}
+			if !in {
+				iterErr = k.denied(ctx, epochID, valAddr, reasonNotInConsensusSet)
+				return iterErr != nil
+			}
 		}
 		eligible = append(eligible, valAddr)
 		return false

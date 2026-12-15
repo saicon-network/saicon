@@ -37,7 +37,7 @@ func (k Keeper) Plan(ctx context.Context, delegator sdk.AccAddress, primary sdk.
 	if ok, err := k.eligible(ctx, primary); err != nil {
 		return route, err
 	} else if !ok {
-		return route, errorsmod.Wrapf(types.ErrPrimaryNotEligible, "%s is not an active, unjailed validator", primary)
+		return route, errorsmod.Wrapf(types.ErrPrimaryNotEligible, "%s is not an active, unjailed validator that is staying in the set", primary)
 	}
 	vcap, err := k.stakeEngine.ValidatorCap(ctx)
 	if err != nil {
@@ -133,7 +133,10 @@ func (k Keeper) Plan(ctx context.Context, delegator sdk.AccAddress, primary sdk.
 	return route, nil
 }
 
-// eligible: registry status ACTIVE, and a staking validator that is not jailed.
+// eligible: registry status ACTIVE, a staking validator that is not jailed, and
+// no exit on the registry record. A validator with a pending exit leaves at the
+// next epoch boundary, and one whose exit took effect reads ACTIVE until the next
+// block (ADR-0017); neither takes routed stake, as the primary or as overflow.
 func (k Keeper) eligible(ctx context.Context, v sdk.ValAddress) (bool, error) {
 	val, err := k.stakingKeeper.GetValidator(ctx, v)
 	if errors.Is(err, stakingtypes.ErrNoValidatorFound) {
@@ -153,7 +156,14 @@ func (k Keeper) eligibleValidator(ctx context.Context, addr sdk.ValAddress, v st
 	if err != nil {
 		return false, err
 	}
-	return found && status == vrtypes.Status_STATUS_ACTIVE, nil
+	if !found || status != vrtypes.Status_STATUS_ACTIVE {
+		return false, nil
+	}
+	leaving, err := k.registryKeeper.HasExit(ctx, addr)
+	if err != nil {
+		return false, err
+	}
+	return !leaving, nil
 }
 
 // candidates lists the validators the router may send overflow to, in the

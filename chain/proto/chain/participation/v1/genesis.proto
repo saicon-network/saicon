@@ -70,4 +70,34 @@ message GenesisState {
     (gogoproto.nullable) = false,
     (amino.dont_omitempty) = true
   ];
+
+  // epoch_blocks_proposed and epoch_proposer_turns are the block-quality
+  // counts of the epoch in progress at export (PS v2, S11).
+  repeated EpochCount epoch_blocks_proposed = 7 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  repeated ProposerTurns epoch_proposer_turns = 8 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+
+  // epoch_gov_proposals is the ids of the governance proposals whose voting
+  // period has overlapped the epoch in progress so far.
+  repeated uint64 epoch_gov_proposals = 9;
+
+  // gov_votes is every vote recorded at vote time on a proposal still in its
+  // voting period, or one that overlapped the epoch in progress.
+  repeated GovVoteRecord gov_votes = 10 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+
+  // epoch_first_commit is, per validator, the height of the first block of
+  // the epoch in progress whose commit included it (count is the height). A
+  // validator missing from a later commit left the set and entered it again.
+  repeated EpochCount epoch_first_commit = 11 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
 }

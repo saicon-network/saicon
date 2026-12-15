@@ -43,7 +43,7 @@ type ModuleInputs struct {
 	BankKeeper types.BankKeeper
 	// Concrete SDK/custom keeper types (mirrors x/participation's depinject
 	// approach): depinject provides staking as *stakingkeeper.Keeper and the
-	// three SAiCoN custom keepers by value. Each satisfies the narrow expected-
+	// three SAICON custom keepers by value. Each satisfies the narrow expected-
 	// keeper interface NewKeeper accepts, so taking concrete types here gives
 	// depinject a unique bind without explicit interface bindings.
 	StakingKeeper           *stakingkeeper.Keeper
@@ -57,6 +57,9 @@ type ModuleInputs struct {
 	// operator, the rest to its delegators (ADR-0011 F3, S10 R1). No cycle:
 	// x/distribution takes the auth, bank and staking keepers, never this one.
 	DistrKeeper distrkeeper.Keeper
+	// ConsensusSet is x/selection's ledger (S11). It depends on x/staking
+	// only, so there is no cycle with x/selection.
+	ConsensusSet types.ConsensusSetReader
 }
 
 type ModuleOutputs struct {
@@ -85,7 +88,7 @@ func ProvideModule(in ModuleInputs) ModuleOutputs {
 		in.ComplianceKeeper,
 		in.StakeengineKeeper,
 		in.DistrKeeper,
-	)
+	).WithConsensusSet(in.ConsensusSet)
 	m := NewAppModule(in.Cdc, k, in.AuthKeeper, in.BankKeeper)
 
 	return ModuleOutputs{RewardsKeeper: k, Module: m}

@@ -11,7 +11,8 @@ import (
 )
 
 // RegisterValidator onboards the signer as a validator: it creates
-// ValidatorMetadata in STATUS_BONDING with the lock-up timer started.
+// ValidatorMetadata in STATUS_BONDING, with the voluntary lock-up (if any)
+// started.
 //
 // The validator operator identity is derived from the creator account bytes
 // (acc and valoper share the same 20-byte key). v0.1 self-registration; real
@@ -31,19 +32,14 @@ func (k msgServer) RegisterValidator(ctx context.Context, req *types.MsgRegister
 		return nil, errorsmod.Wrapf(types.ErrValidatorAlreadyRegistered, "validator %s", valAddr.String())
 	}
 
-	// A validator may commit to a LONGER lock-up than the chain minimum, never a
-	// shorter one. This message is permissionless and the duration is
-	// signer-supplied, so without a floor an operator could register with a
-	// one-second lock-up and walk straight past V-3: IsLocked would be false, the
-	// ante would wave the self-undelegate through, and the invariant would skip
-	// the validator entirely. Zero keeps its meaning of "use the default".
+	// The lock-up is voluntary since v0.12.0 (ADR-0017): zero means none, and any
+	// positive duration up to ten years is a commitment V-3 enforces from here on.
+	// There is no floor to protect any more — leaving goes through MsgRequestExit
+	// and the epoch boundary whatever the lock-up — so a short one is harmless.
 	lockup := req.LockupDurationSeconds
 	switch {
-	case lockup == 0:
-		lockup = types.DefaultLockupDurationSeconds
-	case lockup < types.DefaultLockupDurationSeconds:
-		return nil, errorsmod.Wrapf(types.ErrLockupTooShort,
-			"requested %d seconds, minimum is %d", lockup, types.DefaultLockupDurationSeconds)
+	case lockup < 0:
+		return nil, errorsmod.Wrapf(types.ErrLockupTooShort, "requested %d seconds", lockup)
 	case lockup > types.MaxLockupDurationSeconds:
 		return nil, errorsmod.Wrapf(types.ErrLockupTooLong,
 			"requested %d seconds, maximum is %d", lockup, types.MaxLockupDurationSeconds)

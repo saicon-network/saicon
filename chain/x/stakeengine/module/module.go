@@ -128,7 +128,8 @@ func (am AppModule) PreBlock(ctx context.Context) (appmodule.ResponsePreBlock, e
 	return &sdk.ResponsePreBlock{}, am.keeper.OpenBeginBlockWindow(ctx)
 }
 
-// BeginBlock closes the window PreBlock opened.
+// BeginBlock closes the window PreBlock opened, then carries out the validator
+// exits due at the boundary the previous block closed (Keeper.BeginBlock).
 func (am AppModule) BeginBlock(ctx context.Context) error {
-	return am.keeper.CloseBeginBlockWindow(ctx)
+	return am.keeper.BeginBlock(ctx)
 }

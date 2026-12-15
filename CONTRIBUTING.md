@@ -1,10 +1,10 @@
-# Contributing to SAiCoN
+# Contributing to SAICON
 
 Thank you for looking. A few things to know first.
 
 ## This repository is a release mirror
 
-SAiCoN is developed in a main repository; this one carries each release as a single commit. A pull
+SAICON is developed in a main repository; this one carries each release as a single commit. A pull
 request opened here is welcome and will be read and reviewed, but it lands through the main
 repository and appears here in the next release, not as a merge on this page. For anything larger
 than a small fix, open an issue first so we can agree on the shape of the change.

@@ -20,13 +20,23 @@ func (am AppModule) AutoCLIOptions() *autocliv1.ModuleOptions {
 				{
 					RpcMethod:      "Validator",
 					Use:            "validator [validator-address]",
-					Short:          "Query SAiCoN metadata for a single validator",
+					Short:          "Query SAICON metadata for a single validator",
 					PositionalArgs: []*autocliv1.PositionalArgDescriptor{{ProtoField: "validator_address"}},
 				},
 				{
 					RpcMethod: "Validators",
 					Use:       "list-validators",
 					Short:     "List validators, optionally filtered by --status-filter (e.g. active)",
+				},
+				{
+					RpcMethod: "PendingExits",
+					Use:       "pending-exits",
+					Short:     "List the validators leaving at the next epoch boundary, in processing order",
+				},
+				{
+					RpcMethod: "HeldExits",
+					Use:       "held-exits",
+					Short:     "List the exited validators whose own stake is held, with the time it comes back (T0 + 50 days)",
 				},
 			},
 		},
@@ -41,7 +51,13 @@ func (am AppModule) AutoCLIOptions() *autocliv1.ModuleOptions {
 				{
 					RpcMethod: "RegisterValidator",
 					Use:       "register-validator",
-					Short:     "Register the signer as an SAiCoN validator (enters bonding)",
+					Short:     "Register the signer as an SAICON validator (enters bonding)",
+				},
+				{
+					RpcMethod: "RequestExit",
+					Use:       "request-exit",
+					Short:     "Ask to leave the validator set at the next epoch boundary",
+					Long:      "Ask for the signer's validator to leave the set. The exit takes effect in the first block after the next safe participation epoch boundary (T0), where the chain undelegates all of the operator's own stake; it cannot be withdrawn. The operator address is taken from --from.",
 				},
 			},
 		},

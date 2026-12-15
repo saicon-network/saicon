@@ -1,0 +1,42 @@
+syntax = "proto3";
+package chain.selection.v1;
+
+import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+
+option go_package = "github.com/saicon-network/saicon/chain/x/selection/types";
+
+// Params of the selection module (ADR-0008, S11 design R6). The seat counts
+// apply from the next snapshot; enabled and min_seats from the next block.
+message Params {
+  option (amino.name) = "chain/x/selection/Params";
+  option (gogoproto.equal) = true;
+
+  // enabled is the switch. Off: the consensus set is x/staking's bonded set
+  // with its own powers (the stock set). Tier 1 (ADR-0013).
+  bool enabled = 1;
+
+  // ranking_seats is how many seats go to the pool's best by WARP. Default 53.
+  // Tier 2: bound [1, 75].
+  uint32 ranking_seats = 2;
+
+  // lottery_seats is how many seats the entity lottery draws from the rest of
+  // the pool. Default 22. Tier 2: bound [0, 74], ranking_seats + lottery_seats
+  // <= 75.
+  uint32 lottery_seats = 3;
+
+  // min_seats: a selected set smaller than this falls back to the stock set.
+  // Default 4. Tier 2: bound [1, ranking_seats + lottery_seats].
+  uint32 min_seats = 4;
+
+  // max_power_change bounds, at each rotation, the share of the current power
+  // held by validators that leave and the share of the new power held by
+  // validators that enter. Default 0.25. Tier 2: bound [0.05, 0.33].
+  string max_power_change = 5 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}

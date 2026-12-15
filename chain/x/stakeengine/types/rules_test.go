@@ -23,6 +23,7 @@ func TestCheckSelfBondFloor(t *testing.T) {
 	require.NoError(t, types.CheckSelfBondFloor(f))
 	require.ErrorIs(t, types.CheckSelfBondFloor(f.SubRaw(1)), types.ErrSelfBondBelowFloor)
 	require.ErrorIs(t, types.CheckSelfBondFloor(math.OneInt()), types.ErrSelfBondBelowFloor)
+	require.ErrorContains(t, types.CheckSelfBondFloor(math.OneInt()), "to leave, request an exit (MsgRequestExit)")
 }
 
 func TestCheckNewSlot(t *testing.T) {

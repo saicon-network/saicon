@@ -84,6 +84,9 @@ func (am AppModule) RegisterServices(registrar grpc.ServiceRegistrar) error {
 		if err := cfg.RegisterMigration(types.ModuleName, 1, keeper.NewMigrator(am.keeper).Migrate1to2); err != nil {
 			return err
 		}
+		if err := cfg.RegisterMigration(types.ModuleName, 2, keeper.NewMigrator(am.keeper).Migrate2to3); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -137,12 +140,18 @@ func (am AppModule) ExportGenesis(ctx sdk.Context, _ codec.JSONCodec) json.RawMe
 //   - 1: through v0.10 (the participation store before WARP).
 //   - 2: S10, the WARP engine. Migrate1to2 gives the four WARP parameters their
 //     defaults; it writes no WARP rows (ruling R9).
-func (AppModule) ConsensusVersion() uint64 { return 2 }
+//   - 3: S11, Participation Score v2. Migrate2to3 gives the three PS v2
+//     parameters their defaults; the new collections start empty.
+func (AppModule) ConsensusVersion() uint64 { return 3 }
 
 // BeginBlock tallies the previous block's precommit votes into per-validator
-// epoch counters by forwarding them to keeper.RecordEpochVotes. It reads the
-// last-commit info from CometInfo (injected by the runtime). Errors from
-// RecordEpochVotes are logged and swallowed so that an accounting glitch can
+// epoch counters by forwarding them to keeper.RecordEpochVotes, which also adds
+// each voter's share of the commit's power to its expected proposer turns, and
+// counts the block for the proposer its header names (keeper.RecordProposer,
+// PS v2 block quality). It reads the last-commit info and the proposer from
+// CometInfo (injected by the runtime). A block with no commit (the first) is
+// not counted at all, so proposed blocks and expected turns cover the same
+// blocks. Errors are logged and swallowed so that an accounting glitch can
 // never halt block production.
 func (am AppModule) BeginBlock(ctx context.Context) error {
 	sdkCtx := sdk.UnwrapSDKContext(ctx)
@@ -163,6 +172,10 @@ func (am AppModule) BeginBlock(ctx context.Context) error {
 	if err := am.keeper.RecordEpochVotes(ctx, vs); err != nil {
 		// Never halt the chain on accounting; log and continue.
 		sdkCtx.Logger().Error("participation: RecordEpochVotes failed (swallowed)",
+			"height", sdkCtx.BlockHeight(), "err", err)
+	}
+	if err := am.keeper.RecordProposer(ctx, ci.GetProposerAddress()); err != nil {
+		sdkCtx.Logger().Error("participation: RecordProposer failed (swallowed)",
 			"height", sdkCtx.BlockHeight(), "err", err)
 	}
 	return nil
@@ -208,9 +221,15 @@ func (am AppModule) EndBlock(ctx context.Context) error {
 		panic(msg)
 	}
 
-	// V-16: every WARP row is well-formed. Checked, not halted: WARP feeds no
-	// consensus value until S11, so a breach is logged for the operator.
+	// V-16: every WARP row is well-formed. Checked, not halted, as built: since
+	// v0.12.0 x/selection reads WARP, so a breach can distort a block
+	// (DEVELOPMENT.md §1.3, V-16); it is logged for the operator.
 	if msg, broken := am.keeper.WarpInvariant(ctx); broken {
+		sdkCtx.Logger().Error(msg, "height", h, "epoch_id", epochID)
+	}
+	// V-16b: the epoch's PS v2 snapshots are consistent. Checked, logged, never
+	// halted, like V-16.
+	if msg, broken := am.keeper.PSv2Invariant(ctx, epochID); broken {
 		sdkCtx.Logger().Error(msg, "height", h, "epoch_id", epochID)
 	}
 

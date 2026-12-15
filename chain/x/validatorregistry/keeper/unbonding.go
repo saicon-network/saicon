@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	errorsmod "cosmossdk.io/errors"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
 	"github.com/saicon-network/saicon/chain/x/validatorregistry/types"
@@ -113,7 +114,7 @@ func (k Keeper) BeginUnbonding(ctx context.Context, valAddr sdk.ValAddress) erro
 //   - BONDING is a pre-registration made through MsgRegisterValidator, carrying a
 //     lock-up duration the proto freezes for that validator. Deleting it let the
 //     ordinary sequence (register with a 5-year lock-up, then MsgCreateValidator)
-//     silently fall back to the 60-day default with compliance reset to true.
+//     silently drop the commitment with compliance reset to true.
 //   - JAILED (or QUARANTINED) is an active sanction; dropping it would let a
 //     re-creation launder the penalty.
 //
@@ -129,6 +130,17 @@ func (k Keeper) ResetOnValidatorCreated(ctx context.Context, valAddr sdk.ValAddr
 	}
 	if !found {
 		return nil
+	}
+
+	// v0.12.0: an address whose exit's own stake is still held cannot hold a new
+	// validator until the stake comes back. The record carries the hold, and
+	// discarding it would leave the stake held for ever; keeping it would put a
+	// new validator under the old exit's guards. x/staking's CreateValidator
+	// returns this error, so the creation fails.
+	if md.Exit.StakeHeld() {
+		return errorsmod.Wrapf(types.ErrExitEffective,
+			"validator %s left at height %d and its operator's own stake is held until %s; create it again after that",
+			valAddr.String(), md.Exit.EffectiveHeight, md.Exit.StakeReturnTime.UTC().Format(time.RFC3339))
 	}
 
 	if md.Status != types.Status_STATUS_INACTIVE {
@@ -149,30 +161,27 @@ func (k Keeper) ResetOnValidatorCreated(ctx context.Context, valAddr sdk.ValAddr
 	return nil
 }
 
-// rebaseOnValidatorCreated keeps a live record through a validator creation but
-// restarts its self-stake lock-up clock on the creating block.
+// rebaseOnValidatorCreated keeps a live record through a validator creation.
 //
 // Keeping the record is what protects a legitimate MsgRegisterValidator
 // pre-registration and, more importantly, any live sanction: discarding a JAILED
 // or QUARANTINED record would let an operator launder the penalty by re-creating
 // the validator at the same address.
 //
-// Restarting the clock is what stops the opposite abuse. Only the auto-create
-// path stamps BondingStart, so a record left over from an earlier incarnation
-// carries that incarnation's lock-up window — a validator that bonded two years
-// ago, exited without the record reaching a terminal state, and re-created here
-// would come back already unlocked. The new incarnation serves a full fresh
-// lock-up; its status and compliance flag are untouched.
-//
-// The duration is clamped up to the chain minimum as well, so a record written
-// before that floor existed cannot carry a shorter commitment forward.
+// The lock-up (ADR-0017, v0.12.0):
+//   - a BONDING pre-registration starts its committed clock here, at creation,
+//     with exactly the recorded duration — possibly zero, never clamped;
+//   - any other live record keeps bonding_start, bonding_start_height and the
+//     duration as recorded, so a lock runs to its recorded expiry and a
+//     re-creation never extends it. Before v0.12.0 the clock restarted and was
+//     clamped up to the 60-day floor, which stopped a stale record from coming
+//     back unlocked; with no mandatory lock-up that is no longer an abuse.
 func (k Keeper) rebaseOnValidatorCreated(ctx context.Context, valAddr sdk.ValAddress, md types.ValidatorMetadata) error {
 	sdkCtx := sdk.UnwrapSDKContext(ctx)
 
-	md.BondingStart = sdkCtx.BlockTime()
-	md.BondingStartHeight = types.LockStartHeight(sdkCtx.BlockHeight())
-	if md.LockupDurationSeconds < types.DefaultLockupDurationSeconds {
-		md.LockupDurationSeconds = types.DefaultLockupDurationSeconds
+	if md.Status == types.Status_STATUS_BONDING {
+		md.BondingStart = sdkCtx.BlockTime()
+		md.BondingStartHeight = types.LockStartHeight(sdkCtx.BlockHeight())
 	}
 	// The previous incarnation's exit is void — this address holds a new validator.
 	md.UnbondingStart = nil
@@ -180,7 +189,7 @@ func (k Keeper) rebaseOnValidatorCreated(ctx context.Context, valAddr sdk.ValAdd
 	md.PreUnbondingStatus = types.Status_STATUS_UNSPECIFIED
 
 	sdkCtx.Logger().Info(
-		"validatorregistry: validator created over a live registry record; keeping status, restarting the lock-up",
+		"validatorregistry: validator created over a live registry record; keeping status and the recorded lock-up",
 		"validator", valAddr.String(),
 		"status", md.Status.HumanString(),
 		"lockup_seconds", md.LockupDurationSeconds,

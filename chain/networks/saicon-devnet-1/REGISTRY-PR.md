@@ -1,4 +1,8 @@
-# chain-registry submission: SAiCoN DevNet
+# chain-registry submission: SAICON DevNet
+
+> **Superseded for submission (S11).** The package to submit is `../chain-registry/`: it is validated with the
+> registry's own validator and carries the v0.11.1 binaries, the pull request text and the commands
+> (`../chain-registry/PR.md`). This file stays as the S9 record.
 
 Prepared for a pull request to [`cosmos/chain-registry`](https://github.com/cosmos/chain-registry).
 Nothing here has been submitted; the owner opens the PR from the owner's own fork.
@@ -39,7 +43,7 @@ SRC=<path-to>/chain/networks/saicon-devnet-1
 cp $SRC/chain.json $SRC/assetlist.json testnets/saicondevnet/
 cp $SRC/images/scn.png $SRC/images/scn.svg testnets/saicondevnet/images/
 git add testnets/saicondevnet
-git commit -m "Add SAiCoN DevNet (saicondevnet)"
+git commit -m "Add SAICON DevNet (saicondevnet)"
 git push -u origin add-saicondevnet
 ```
 
@@ -69,13 +73,13 @@ submit the pull request after that release is published, not before.
 ## Pull request title
 
 ```
-Add SAiCoN DevNet (saicondevnet)
+Add SAICON DevNet (saicondevnet)
 ```
 
 ## Pull request body
 
 ```
-Adds the SAiCoN DevNet, a live development network, to `testnets/saicondevnet/`.
+Adds the SAICON DevNet, a live development network, to `testnets/saicondevnet/`.
 
 - Chain: `saicon-devnet-1`, bech32 prefix `saicon`, daemon `saicond`, slip44 118
   (Cosmos SDK 0.53.8, CometBFT 0.38.25).

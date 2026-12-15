@@ -125,7 +125,7 @@ ENTITY_HASH="$(printf '%s' 'SAiCoN DevNet operator entity: genesis attestation' 
 jq --arg att "$ATTESTOR_ADDR" --arg val "$VALOPER" --arg h "$ENTITY_HASH" \
    '.app_state.stakeengine.params.validator_cap_floor = "200000000000000"
     | .app_state.entityregistry.params.attestors = [$att]
-    | .app_state.entityregistry.entities = [{"id":"saicon-devnet-operator","display_name":"SAiCoN DevNet operator","attestation_hash":$h,"attestor":$att,"status":"ENTITY_STATUS_ATTESTED","attested_height":"1"}]
+    | .app_state.entityregistry.entities = [{"id":"saicon-devnet-operator","display_name":"SAICON DevNet operator","attestation_hash":$h,"attestor":$att,"status":"ENTITY_STATUS_ATTESTED","attested_height":"1"}]
     | .app_state.entityregistry.members = [{"validator":$val,"entity_id":"saicon-devnet-operator","attested_height":"1"}]
     | .app_state.stakeengine.params.entity_cap_floor = .app_state.stakeengine.params.validator_cap_floor' \
   "$GEN" > "$GEN.tmp" && mv "$GEN.tmp" "$GEN"

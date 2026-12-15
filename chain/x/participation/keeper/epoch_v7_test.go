@@ -10,7 +10,7 @@ import (
 )
 
 // TestComputeEpoch_SkipsNonActiveValidator implements invariant V-7: PS/EP are
-// computed only for SAiCoN-active validators. A bonded-but-quarantined validator
+// computed only for SAICON-active validators. A bonded-but-quarantined validator
 // must NOT receive a PS snapshot or accrue EP, even though it is in the staking
 // bonded set.
 func TestComputeEpoch_SkipsNonActiveValidator(t *testing.T) {

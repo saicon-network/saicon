@@ -38,7 +38,7 @@ type ModuleInputs struct {
 	AddressCodec address.Codec
 
 	// Concrete keeper types, as x/stakeengine takes them: depinject provides
-	// staking as *stakingkeeper.Keeper and the SAiCoN keepers by value, so naming
+	// staking as *stakingkeeper.Keeper and the SAICON keepers by value, so naming
 	// them gives a unique bind without explicit interface bindings.
 	StakingKeeper           *stakingkeeper.Keeper
 	StakeengineKeeper       stakeenginekeeper.Keeper

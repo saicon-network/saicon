@@ -1,0 +1,92 @@
+syntax = "proto3";
+package chain.selection.v1;
+
+import "amino/amino.proto";
+import "chain/selection/v1/params.proto";
+import "chain/selection/v1/types.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "google/api/annotations.proto";
+
+option go_package = "github.com/saicon-network/saicon/chain/x/selection/types";
+
+// Query defines the gRPC querier service.
+service Query {
+  rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
+    option (google.api.http).get = "/saicon/chain/selection/v1/params";
+  }
+  // ActiveSet shows the consensus set: the mode and, for each validator, its
+  // seat kind, VP and power.
+  rpc ActiveSet(QueryActiveSetRequest) returns (QueryActiveSetResponse) {
+    option (google.api.http).get = "/saicon/chain/selection/v1/active_set";
+  }
+  // Rotation shows the record of one rotation, by round.
+  rpc Rotation(QueryRotationRequest) returns (QueryRotationResponse) {
+    option (google.api.http).get = "/saicon/chain/selection/v1/rotation/{round}";
+  }
+  // LatestRotation shows the newest rotation record.
+  rpc LatestRotation(QueryLatestRotationRequest) returns (QueryLatestRotationResponse) {
+    option (google.api.http).get = "/saicon/chain/selection/v1/latest_rotation";
+  }
+}
+
+message QueryParamsRequest {}
+
+message QueryParamsResponse {
+  Params params = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+message QueryActiveSetRequest {}
+
+// ActiveSetEntry is one validator CometBFT holds (or will hold two blocks
+// after the last update).
+message ActiveSetEntry {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  string consensus_address = 2 [(cosmos_proto.scalar) = "cosmos.ConsensusAddressString"];
+  SeatKind kind = 3;
+  // vp is the seat's voting power in nscn; 0 in stock mode.
+  string vp = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // power is the CometBFT power.
+  int64 power = 5;
+  // signed is true once the validator has signed a block since it entered
+  // the set. Until then its power is limited so that the validators that
+  // have not signed hold at most max_power_change of the total.
+  bool signed = 6;
+}
+
+message QueryActiveSetResponse {
+  Mode mode = 1;
+  string mode_reason = 2;
+  int64 last_rotation_height = 3;
+  uint64 last_rotation_round = 4;
+  // validators are in power order, descending, ties by operator address.
+  repeated ActiveSetEntry validators = 5 [(gogoproto.nullable) = false];
+  int64 total_power = 6;
+  // pending, in stock mode, are x/staking's bonded validators the set does
+  // not hold yet: the change cap keeps them out for now. Empty in selected
+  // mode.
+  repeated string pending = 7 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+}
+
+message QueryRotationRequest {
+  uint64 round = 1;
+}
+
+message QueryRotationResponse {
+  Rotation rotation = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryLatestRotationRequest {}
+
+message QueryLatestRotationResponse {
+  // rotation is null before the first rotation.
+  Rotation rotation = 1;
+}

@@ -1,9 +1,9 @@
-# Running a SAiCoN node — what you need
+# Running a SAICON node — what you need
 
 ![Disk over two years, by node profile](node-sizing.svg)
 
 These are a guide, sized from measurements on a running node with margin on top.
-Do your own testing before committing to hardware you cannot change later. SAiCoN is a
+Do your own testing before committing to hardware you cannot change later. SAICON is a
 standard Cosmos SDK v0.53.8 chain on CometBFT v0.38.25, so a node behaves like any Cosmos SDK
 node of its size. The shortest way to a running node is [QUICKSTART.md](QUICKSTART.md); every
 step explained is in [RUN_A_NODE.md](RUN_A_NODE.md).

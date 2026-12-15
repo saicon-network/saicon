@@ -210,7 +210,7 @@ func TestRecreateAfterExit_YieldsFreshActiveValidator(t *testing.T) {
 
 // --- D1 (BLOCKER): an aborted exit must resume service ----------------------
 
-// The whole reason this fix exists. An ordinary downtime jail is NOT a SAiCoN
+// The whole reason this fix exists. An ordinary downtime jail is NOT a SAICON
 // compliance event — the slash fraction is far below the double-sign threshold,
 // so the registry keeps saying ACTIVE — yet x/staking still drops the validator
 // from the bonded set, which drives the registry to UNBONDING. When the operator
@@ -386,6 +386,66 @@ func TestCompleteExit_RecordsExitFromEveryNonTerminalStatus(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, types.Status_STATUS_INACTIVE, md.Status,
 				"a validator x/staking has deleted must never stay recorded as live")
+		})
+	}
+}
+
+// --- re-creation over a live record keeps the recorded lock-up (v0.12.0) ----
+
+// A pre-registration (BONDING) starts its committed clock at validator creation,
+// with exactly the recorded duration — zero stays zero, five years stays five.
+func TestRebaseBondingKeepsDurationStartsClock(t *testing.T) {
+	const fiveYears = int64(5 * 365 * 24 * 60 * 60)
+	for _, d := range []int64{0, fiveYears} {
+		f := v5Fixture(t, stubStakingKeeper{})
+		addr := seedValidator(t, f, "rebase-bonding", types.Status_STATUS_BONDING)
+		md, _, err := f.keeper.GetValidatorMetadata(f.ctx, addr)
+		require.NoError(t, err)
+		md.LockupDurationSeconds = d
+		md.BondingStart = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		md.BondingStartHeight = 3
+		require.NoError(t, f.keeper.SetValidatorMetadata(f.ctx, addr, md))
+
+		ctx := sdk.UnwrapSDKContext(f.ctx).WithBlockHeight(500)
+		require.NoError(t, f.keeper.ResetOnValidatorCreated(ctx, addr))
+
+		got, _, err := f.keeper.GetValidatorMetadata(ctx, addr)
+		require.NoError(t, err)
+		require.Equal(t, d, got.LockupDurationSeconds, "no clamp: the recorded duration is the commitment")
+		require.True(t, got.BondingStart.Equal(ctx.BlockTime()), "the clock starts at creation")
+		require.Equal(t, int64(500), got.BondingStartHeight)
+	}
+}
+
+// A live non-BONDING record keeps its lock-up fields untouched: the recorded lock
+// runs to its recorded expiry, never extended by a re-creation.
+func TestRebaseLiveRecordKeepsLockup(t *testing.T) {
+	for _, live := range []types.Status{types.Status_STATUS_JAILED, types.Status_STATUS_QUARANTINED, types.Status_STATUS_UNBONDING} {
+		t.Run(live.HumanString(), func(t *testing.T) {
+			f := v5Fixture(t, stubStakingKeeper{})
+			addr := seedValidator(t, f, "rebase-live-"+live.HumanString(), live)
+			start := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
+			md, _, err := f.keeper.GetValidatorMetadata(f.ctx, addr)
+			require.NoError(t, err)
+			md.LockupDurationSeconds = legacyLockup
+			md.BondingStart = start
+			md.BondingStartHeight = 10
+			now := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+			md.UnbondingStart = &now
+			md.UnbondingCompleteTime = now.Add(time.Hour)
+			require.NoError(t, f.keeper.SetValidatorMetadata(f.ctx, addr, md))
+
+			ctx := sdk.UnwrapSDKContext(f.ctx).WithBlockHeight(900)
+			require.NoError(t, f.keeper.ResetOnValidatorCreated(ctx, addr))
+
+			got, _, err := f.keeper.GetValidatorMetadata(ctx, addr)
+			require.NoError(t, err)
+			require.Equal(t, live, got.Status)
+			require.Equal(t, legacyLockup, got.LockupDurationSeconds)
+			require.True(t, got.BondingStart.Equal(start), "the recorded clock is not restarted")
+			require.Equal(t, int64(10), got.BondingStartHeight)
+			require.Nil(t, got.UnbondingStart, "the old incarnation's exit timings are still cleared")
+			require.True(t, got.UnbondingCompleteTime.IsZero())
 		})
 	}
 }

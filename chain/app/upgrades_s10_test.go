@@ -35,11 +35,14 @@ func preS10Participation(t *testing.T, c *testChain) {
 // v0.11.0, the S10 part, through a real block: x/participation goes 1 -> 2 and
 // its migration writes the WARP defaults while keeping the stored params; no
 // WARP row is seeded; the handler logs what it found; and the voting-power
-// preview, which refuses invalid WARP params, answers in the same state.
+// preview, which refuses invalid WARP params, answers in the same state. The
+// binary is at version 3 since S11, so the same RunMigrations also takes
+// 2 -> 3; that step is v0.12.0's and is tested on its own
+// (upgrade_v0120_ps_test.go).
 func TestUpgradeV0110RunsTheS10Migrations(t *testing.T) {
 	c := newTestChain(t)
 	require.True(t, c.app.UpgradeKeeper.HasHandler(UpgradeV0110))
-	require.Equal(t, uint64(2), c.app.ModuleManager.GetVersionMap()[participationtypes.ModuleName])
+	require.Equal(t, uint64(3), c.app.ModuleManager.GetVersionMap()[participationtypes.ModuleName])
 
 	preS10Participation(t, c)
 	ctx := c.ctx()
@@ -56,7 +59,7 @@ func TestUpgradeV0110RunsTheS10Migrations(t *testing.T) {
 	require.Error(t, err, "the plan must be cleared once applied")
 	vm, err := c.app.UpgradeKeeper.GetModuleVersionMap(ctx)
 	require.NoError(t, err)
-	require.Equal(t, uint64(2), vm[participationtypes.ModuleName])
+	require.Equal(t, uint64(3), vm[participationtypes.ModuleName])
 
 	p, err := c.app.ParticipationKeeper.Params.Get(ctx)
 	require.NoError(t, err)

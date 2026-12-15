@@ -38,7 +38,7 @@ type ModuleInputs struct {
 	Cdc          codec.Codec
 	AddressCodec address.Codec
 
-	// Concrete keeper types, as x/stakeengine takes them: the SAiCoN keepers
+	// Concrete keeper types, as x/stakeengine takes them: the SAICON keepers
 	// are provided by value, so naming them gives a unique bind without
 	// explicit interface bindings.
 	EntityregistryKeeper    entityregistrykeeper.Keeper

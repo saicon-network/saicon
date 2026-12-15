@@ -10,16 +10,19 @@ import (
 	vrante "github.com/saicon-network/saicon/chain/x/validatorregistry/ante"
 )
 
-// HandlerOptions extends the SDK ante options with the keepers the two SAiCoN
-// decorators read: the V-3 self-stake lock-up and the S6 stake caps.
+// HandlerOptions extends the SDK ante options with the keepers the SAICON
+// decorators read: the V-3 self-stake lock-up and the ADR-0017 exit rules, the
+// S6 stake caps and the S11 commission bounds.
 type HandlerOptions struct {
 	ante.HandlerOptions
-	LockupKeeper vrante.LockupKeeper
-	CapsKeeper   seante.CapsKeeper
+	OwnStakeKeeper   vrante.OwnStakeKeeper
+	CapsKeeper       seante.CapsKeeper
+	CommissionKeeper seante.CommissionKeeper
 }
 
-// NewAnteHandler runs the standard SDK ante chain FIRST, then the V-3
-// LockupDecorator, then the S6 CapsDecorator. Running last (not first) means
+// NewAnteHandler runs the standard SDK ante chain FIRST, then the
+// OwnStakeDecorator (V-3 lock-up and the ADR-0017 exit rules), then the S6
+// CapsDecorator, then the S11 CommissionDecorator. Running last (not first) means
 // these checks only touch authenticated, fee-paying txs and their state reads
 // are gas-metered (SetUpContext has installed the real gas meter by then) —
 // they must not do unmetered KV reads on unauthenticated input on a money
@@ -34,28 +37,35 @@ func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
 	if options.BankKeeper == nil {
 		return nil, errorsmod.Wrap(sdkerrors.ErrLogic, "bank keeper is required for ante builder")
 	}
-	if options.LockupKeeper == nil {
-		return nil, errorsmod.Wrap(sdkerrors.ErrLogic, "lockup keeper is required for ante builder")
+	if options.OwnStakeKeeper == nil {
+		return nil, errorsmod.Wrap(sdkerrors.ErrLogic, "own-stake keeper is required for ante builder")
 	}
 	if options.CapsKeeper == nil {
 		return nil, errorsmod.Wrap(sdkerrors.ErrLogic, "stake caps keeper is required for ante builder")
+	}
+	if options.CommissionKeeper == nil {
+		return nil, errorsmod.Wrap(sdkerrors.ErrLogic, "commission keeper is required for ante builder")
 	}
 
 	stdAnte, err := ante.NewAnteHandler(options.HandlerOptions)
 	if err != nil {
 		return nil, err
 	}
-	lockup := vrante.NewLockupDecorator(options.LockupKeeper)
+	ownStake := vrante.NewOwnStakeDecorator(options.OwnStakeKeeper)
 	caps := seante.NewCapsDecorator(options.CapsKeeper)
+	commission := seante.NewCommissionDecorator(options.CommissionKeeper)
 	noopNext := func(ctx sdk.Context, _ sdk.Tx, _ bool) (sdk.Context, error) { return ctx, nil }
 	return func(ctx sdk.Context, tx sdk.Tx, simulate bool) (sdk.Context, error) {
 		ctx, err := stdAnte(ctx, tx, simulate)
 		if err != nil {
 			return ctx, err
 		}
-		if ctx, err = lockup.AnteHandle(ctx, tx, simulate, noopNext); err != nil {
+		if ctx, err = ownStake.AnteHandle(ctx, tx, simulate, noopNext); err != nil {
 			return ctx, err
 		}
-		return caps.AnteHandle(ctx, tx, simulate, noopNext)
+		if ctx, err = caps.AnteHandle(ctx, tx, simulate, noopNext); err != nil {
+			return ctx, err
+		}
+		return commission.AnteHandle(ctx, tx, simulate, noopNext)
 	}, nil
 }

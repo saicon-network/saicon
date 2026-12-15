@@ -1,7 +1,7 @@
-SAiCoN node image — licenses
+SAICON node image — licenses
 
 saicond
-  SAiCoN is licensed under the Apache License 2.0 (LICENSE and NOTICE in this
+  SAICON is licensed under the Apache License 2.0 (LICENSE and NOTICE in this
   directory, when the image is built from the public repository). The licenses of
   the Go modules and the Go standard library linked into saicond are in
   THIRD_PARTY_LICENSES.md, licenses/ and source/ next to this file.

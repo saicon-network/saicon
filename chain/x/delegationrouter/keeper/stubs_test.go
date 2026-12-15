@@ -131,11 +131,18 @@ func (p *stubParticipation) GetSnapshot(_ context.Context, _ uint64, a sdk.ValAd
 	return participationtypes.ParticipationScoreSnapshot{ComputedScore: s}, true, nil
 }
 
-type stubRegistry struct{ status map[string]vrtypes.Status }
+type stubRegistry struct {
+	status map[string]vrtypes.Status
+	exits  map[string]bool
+}
 
 func (r *stubRegistry) GetValidatorStatus(_ context.Context, a sdk.ValAddress) (vrtypes.Status, bool, error) {
 	s, ok := r.status[string(a)]
 	return s, ok, nil
+}
+
+func (r *stubRegistry) HasExit(_ context.Context, a sdk.ValAddress) (bool, error) {
+	return r.exits[string(a)], nil
 }
 
 // ---- fixture --------------------------------------------------------------------
@@ -164,7 +171,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	stk := &stubStaking{engine: engine, validators: map[string]stakingtypes.Validator{}}
 	part := &stubParticipation{scores: map[string]math.LegacyDec{}}
-	reg := &stubRegistry{status: map[string]vrtypes.Status{}}
+	reg := &stubRegistry{status: map[string]vrtypes.Status{}, exits: map[string]bool{}}
 	k := keeper.NewKeeper(
 		runtime.NewKVStoreService(key), encCfg.Codec,
 		addresscodec.NewBech32Codec(sdk.GetConfig().GetBech32AccountAddrPrefix()),

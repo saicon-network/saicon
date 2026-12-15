@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-hardware-model.py — what a SAiCoN validator node actually needs, as a function of
+hardware-model.py — what a SAICON validator node actually needs, as a function of
 the things that drive it: validator count, block time, transaction load, and
 whether smart contracts are live.
 
@@ -355,7 +355,7 @@ def fmt_row(s):
 
 
 def print_table():
-    print(f"\nSAiCoN node sizing — {DEFAULT_HORIZON_YEARS:.0f}-year horizon, "
+    print(f"\nSAICON node sizing — {DEFAULT_HORIZON_YEARS:.0f}-year horizon, "
           f"{FREE_SPACE_FRACTION:.0%} free space kept\n")
     print(f"{'scenario':<22} {'val':>4} {'blk s':>5} {'tx/blk':>6} "
           f"{'disk GB':>9} {'net Mbps':>8} {'TB/mo':>8} {'cores':>5} {'RAM GB':>5}")

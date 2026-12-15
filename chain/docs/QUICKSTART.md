@@ -1,10 +1,14 @@
-# Run a SAiCoN node: quick start
+# Run a SAICON node: quick start
 
-Three blocks of commands, pasted one after the other, give you a full node that follows the SAiCoN
+Three blocks of commands, pasted one after the other, give you a full node that follows the SAICON
 DevNet, the network's shared test chain. It keeps its own copy of the chain, checks every new block
-and is one more peer for the network. The same node can later become a validator. SAiCoN is a
+and is one more peer for the network. The same node can later become a validator. SAICON is a
 standard Cosmos SDK chain, so Keplr and the usual tools work with it. This page explains nothing it
 does not need to; [RUN_A_NODE.md](RUN_A_NODE.md) explains each step.
+
+Use the v0.11.1 image below while DevNet runs v0.11.0. If block 1 reports a version mismatch,
+[check the running release](RUN_A_NODE.md#1-pull-the-image-of-the-release-the-network-runs).
+Once DevNet runs v0.12.0, use that tag in both `IMG` assignments for a new node.
 
 ## What you need
 
@@ -157,7 +161,7 @@ docker ps -a --format '{{.Names}} {{.Status}}' | grep "^$NAME "   # your node, "
 A validator, a node that signs blocks, needs at least 2,000 SCN of its own stake, locked for 60 days
 after it bonds, and the attestation of the entity it belongs to. Three steps, on the node you have:
 restart it on the validator profile; create an operator key, which prints a 24-word recovery phrase;
-then ask the SAiCoN team for the stake and the attestation, and register the validator. The commands,
+then ask the SAICON team for the stake and the attestation, and register the validator. The commands,
 and how to keep the recovery phrase safe, are in
 [RUN_A_NODE.md, Become a validator](RUN_A_NODE.md#become-a-validator).
 

@@ -45,7 +45,7 @@ func CheckEntityGrowth(s EntityStanding, before, after math.Int) error {
 func CheckSelfBondFloor(after math.Int) error {
 	if after.IsPositive() && after.LT(EntryFloor()) {
 		return errorsmod.Wrapf(ErrSelfBondBelowFloor,
-			"the operator would keep %s nscn of its own stake, below the %s nscn entry floor; withdraw all of it to exit", after, EntryFloor())
+			"the operator would keep %s nscn of its own stake, below the %s nscn entry floor; to leave, request an exit (MsgRequestExit)", after, EntryFloor())
 	}
 	return nil
 }

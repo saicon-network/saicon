@@ -71,14 +71,14 @@ if [ ! -f "${SAICON_HOME}/config/genesis.json" ]; then
   # base nscn (exponent 0, indivisible) -> SCN (exponent 8). 1 SCN = 100_000_000 nscn.
   GENESIS_FILE="${SAICON_HOME}/config/genesis.json"
   jq '.app_state.bank.denom_metadata += [{
-    "description": "The native staking and participation token of SAiCoN.",
+    "description": "The native staking and participation token of SAICON.",
     "denom_units": [
       { "denom": "nscn", "exponent": 0, "aliases": ["satoshi-scn"] },
       { "denom": "SCN", "exponent": 8, "aliases": [] }
     ],
     "base": "nscn",
     "display": "SCN",
-    "name": "SAiCoN",
+    "name": "SAICON",
     "symbol": "SCN",
     "uri": "",
     "uri_hash": ""
@@ -91,7 +91,7 @@ if [ ! -f "${SAICON_HOME}/config/genesis.json" ]; then
   # burning stake for an outage punishes infrastructure luck and pushes the set
   # toward large operators, while the income is already removed.
   # Double-sign stays a stake penalty and doubles to 10%, plus C=0, jail and a
-  # permanent tombstone on the SAiCoN side.
+  # permanent tombstone on the SAICON side.
   # NOTE: with downtime at 0, x/staking never invokes BeforeValidatorSlashed for
   # it (it returns early on a zero burn), which is what lets x/compliance treat
   # any positive burn as a double-sign.
@@ -184,6 +184,14 @@ if [ ! -f "${SAICON_HOME}/config/genesis.json" ]; then
      '.app_state.staking.params.unbonding_time = $u' \
     "${GENESIS_FILE}" > "${GENESIS_FILE}.tmp" && mv "${GENESIS_FILE}.tmp" "${GENESIS_FILE}"
 
+  # Commission bounds (S11): the floor, x/staking's min_commission_rate, is 5%,
+  # as the v0.12.0 upgrade sets it (app/upgrade_v0120_commission.go); the SDK
+  # default is 0. The ceiling, x/stakeengine's max_commission_rate, is the module
+  # default, 20%. The gentx above declares the CLI defaults, 10% with a 20% max
+  # rate, inside both.
+  jq '.app_state.staking.params.min_commission_rate = "0.050000000000000000"' \
+    "${GENESIS_FILE}" > "${GENESIS_FILE}.tmp" && mv "${GENESIS_FILE}.tmp" "${GENESIS_FILE}"
+
   # Optional demo/test knobs (default: leave genesis untouched).
   # EPOCH_LENGTH_BLOCKS — participation epoch length (blocks).
   # GOV_VOTING_PERIOD  — gov voting period (e.g. "20s"); expedited period is set
@@ -225,7 +233,7 @@ if [ ! -f "${SAICON_HOME}/config/genesis.json" ]; then
   ENTITY_HASH="$(printf '%s' 'SAiCoN DevNet operator entity: genesis attestation' | sha256sum | cut -d' ' -f1)"
   jq --arg att "${ATTESTOR_ADDR}" --arg val "${VALOPER}" --arg h "${ENTITY_HASH}" \
      '.app_state.entityregistry.params.attestors = [$att]
-      | .app_state.entityregistry.entities = [{"id":"saicon-devnet-operator","display_name":"SAiCoN DevNet operator","attestation_hash":$h,"attestor":$att,"status":"ENTITY_STATUS_ATTESTED","attested_height":"1"}]
+      | .app_state.entityregistry.entities = [{"id":"saicon-devnet-operator","display_name":"SAICON DevNet operator","attestation_hash":$h,"attestor":$att,"status":"ENTITY_STATUS_ATTESTED","attested_height":"1"}]
       | .app_state.entityregistry.members = [{"validator":$val,"entity_id":"saicon-devnet-operator","attested_height":"1"}]
       | .app_state.stakeengine.params.entity_cap_floor = .app_state.stakeengine.params.validator_cap_floor' \
     "${GENESIS_FILE}" > "${GENESIS_FILE}.tmp" && mv "${GENESIS_FILE}.tmp" "${GENESIS_FILE}"
@@ -340,42 +348,9 @@ sed -i 's#^snapshot-interval = .*#snapshot-interval = 1000#' "${APP_TOML}"
 sed -i 's#^snapshot-keep-recent = .*#snapshot-keep-recent = 2#' "${APP_TOML}"
 echo "[entrypoint] retention profile: ${NODE_PROFILE}"
 
-# ── State-sync restore: IAVL fast-node index ──────────────────────────────
-# On cosmos/iavl v1.2.2 (what this binary links), a node restored from a state-sync
-# snapshot can come up with the fast-node index empty for the staking store, so the
-# first block after the snapshot fails with `BeginBlocker failed error="validator
-# does not exist"` and the node halts. The state and its app hash are correct; only
-# the index is missing. Upstream fixed it in cosmos/iavl v1.2.8. Until the binary
-# links that release, a node that state-syncs reads the tree directly instead:
-# iavl-disable-fastnode = true.
-#
-# Applied on every start, so an operator turns state sync on in config.toml and
-# needs nothing in app.toml. It is only ever set to true, never back to false: the
-# restored home keeps the problem for as long as it runs on iavl v1.2.2, including
-# after the operator switches state sync off. Whole-value substitution, idempotent.
-# app.toml written by `saicond init` carries the key (default false); if a home
-# lacks it, the key is added before the first table (or at the end of a file with no
-# table) so it stays a top-level key. Both files are matched loosely: a hand-edited
-# `enable=true`, `[statesync] # note` or `iavl-disable-fastnode=false` must not slip
-# through, and a second copy of the key would make app.toml invalid TOML.
-# awk, not sed|grep -q: under pipefail grep -q can close the pipe early and fail the test.
-if awk '
-    /^[[:space:]]*\[/ { s = $0; sub(/#.*/, "", s); gsub(/[[:space:]]/, "", s); in_ss = (s == "[statesync]") }
-    in_ss && /^[[:space:]]*enable[[:space:]]*=[[:space:]]*true([[:space:]#]|$)/ { found = 1 }
-    END { exit !found }' "${CONFIG_TOML}"; then
-  if grep -q '^[[:space:]]*iavl-disable-fastnode[[:space:]]*=' "${APP_TOML}"; then
-    sed -i 's#^[[:space:]]*iavl-disable-fastnode[[:space:]]*=.*#iavl-disable-fastnode = true#' "${APP_TOML}"
-  else
-    awk '!done && /^[[:space:]]*\[/ { print "iavl-disable-fastnode = true"; print ""; done = 1 } { print }
-         END { if (!done) print "iavl-disable-fastnode = true" }' \
-      "${APP_TOML}" > "${APP_TOML}.tmp" && mv "${APP_TOML}.tmp" "${APP_TOML}"
-  fi
-  if grep -q '^iavl-disable-fastnode = true$' "${APP_TOML}"; then
-    echo "[entrypoint] state sync is on: iavl-disable-fastnode = true in app.toml"
-  else
-    echo "[entrypoint] WARNING: state sync is on but iavl-disable-fastnode could not be set in ${APP_TOML}" >&2
-  fi
-fi
+# IAVL v1.2.8 waits for every import batch before rebuilding the fast index.
+# Leave iavl-disable-fastnode alone, including homes restored with it set to
+# true by v0.11.1. A binary upgrade cannot repair an already stale index.
 
 # ── Cosmovisor ────────────────────────────────────────────────────────────
 # The node runs under Cosmovisor, which takes a governance upgrade by itself: at the

@@ -59,7 +59,7 @@ func TestGenesis_RoundTripPreservesEveryField(t *testing.T) {
 		Status:                 types.Status_STATUS_ACTIVE,
 		BondingStart:           bondingStart,
 		BondingStartHeight:     10,
-		LockupDurationSeconds:  types.DefaultLockupDurationSeconds,
+		LockupDurationSeconds:  legacyLockup,
 		ComplianceFlag:         true,
 		LastStatusChangeHeight: 12,
 	}
@@ -124,7 +124,7 @@ func TestGenesis_RebasesHeightsOntoTheNewChain(t *testing.T) {
 		BondingStart:           time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 		BondingStartHeight:     12_000_000,
 		LastStatusChangeHeight: 12_000_500,
-		LockupDurationSeconds:  types.DefaultLockupDurationSeconds,
+		LockupDurationSeconds:  legacyLockup,
 	}))
 
 	exported, err := f.keeper.ExportGenesis(f.ctx)
@@ -172,7 +172,7 @@ func TestGenesis_RefusesRecordThatWouldArmTheV5Panic(t *testing.T) {
 			ValidatorAddress:      addr.String(),
 			Status:                types.Status_STATUS_INACTIVE,
 			BondingStart:          genesisTime,
-			LockupDurationSeconds: types.DefaultLockupDurationSeconds,
+			LockupDurationSeconds: legacyLockup,
 			// exited, yet its cooldown ends in the future -> V-5 broken -> panic
 			UnbondingCompleteTime: genesisTime.Add(24 * time.Hour),
 		}},
@@ -235,7 +235,7 @@ func TestGenesis_AcceptsBothAddressForms(t *testing.T) {
 					Status:                types.Status_STATUS_ACTIVE,
 					BondingStart:          time.Unix(0, 0).UTC(),
 					BondingStartHeight:    1,
-					LockupDurationSeconds: types.DefaultLockupDurationSeconds,
+					LockupDurationSeconds: legacyLockup,
 				}},
 			}
 			require.NoError(t, gs.Validate())
@@ -259,7 +259,7 @@ func TestGenesis_ExportIsDeterministic(t *testing.T) {
 		require.NoError(t, f.keeper.SetValidatorMetadata(f.ctx, addr, types.ValidatorMetadata{
 			Status:                types.Status_STATUS_ACTIVE,
 			BondingStart:          time.Unix(0, 0).UTC(),
-			LockupDurationSeconds: types.DefaultLockupDurationSeconds,
+			LockupDurationSeconds: legacyLockup,
 			ComplianceFlag:        true,
 		}))
 	}
@@ -292,7 +292,7 @@ func TestGenesisState_ValidateRejectsBadRecords(t *testing.T) {
 		ValidatorAddress:      sdk.AccAddress([]byte("validate-genesis-val"))[:20].String(),
 		Status:                types.Status_STATUS_ACTIVE,
 		BondingStart:          time.Unix(0, 0).UTC(),
-		LockupDurationSeconds: types.DefaultLockupDurationSeconds,
+		LockupDurationSeconds: legacyLockup,
 	}
 
 	t.Run("duplicate address", func(t *testing.T) {

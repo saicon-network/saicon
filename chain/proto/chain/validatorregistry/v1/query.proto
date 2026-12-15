@@ -26,6 +26,41 @@ service Query {
   rpc Validators(QueryValidatorsRequest) returns (QueryValidatorsResponse) {
     option (google.api.http).get = "/saicon/chain/validatorregistry/v1/validators";
   }
+
+  // PendingExits lists the validators whose exit is requested and not yet
+  // effective, in the order the epoch boundary processes them.
+  rpc PendingExits(QueryPendingExitsRequest) returns (QueryPendingExitsResponse) {
+    option (google.api.http).get = "/saicon/chain/validatorregistry/v1/exits/pending";
+  }
+
+  // HeldExits lists the validators whose exit has taken effect and whose
+  // operator's own stake is held until its return time (T0 + 50 days), in
+  // return-time order.
+  rpc HeldExits(QueryHeldExitsRequest) returns (QueryHeldExitsResponse) {
+    option (google.api.http).get = "/saicon/chain/validatorregistry/v1/exits/held";
+  }
+}
+
+// QueryPendingExitsRequest is the request for Query/PendingExits.
+message QueryPendingExitsRequest {
+  cosmos.base.query.v1beta1.PageRequest pagination = 1;
+}
+
+// QueryPendingExitsResponse is the response for Query/PendingExits.
+message QueryPendingExitsResponse {
+  repeated ValidatorMetadata validators = 1 [(gogoproto.nullable) = false];
+  cosmos.base.query.v1beta1.PageResponse pagination = 2;
+}
+
+// QueryHeldExitsRequest is the request for Query/HeldExits.
+message QueryHeldExitsRequest {
+  cosmos.base.query.v1beta1.PageRequest pagination = 1;
+}
+
+// QueryHeldExitsResponse is the response for Query/HeldExits.
+message QueryHeldExitsResponse {
+  repeated ValidatorMetadata validators = 1 [(gogoproto.nullable) = false];
+  cosmos.base.query.v1beta1.PageResponse pagination = 2;
 }
 
 // QueryValidatorRequest is the request for Query/Validator.

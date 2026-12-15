@@ -1,28 +1,30 @@
-# SAiCoN
+# SAICON
 
-An L1 blockchain built on Cosmos SDK v0.53 and CometBFT, with a **Proof of Participation**
-mechanism: validators earn rewards for what they do for the network (taking part in consensus,
-staying compliant, being reliable), not only for the stake behind them.
+SAICON is a Layer 1 blockchain built on **Proof of Decentralization (PoD)**.
+**Proof of Participation (PoP)** is a component of PoD. It measures validator contributions
+such as signing blocks, producing blocks and participating in governance.
+SAICON uses Cosmos SDK v0.53 and CometBFT.
 
 - Binary `saicond` · base denom `nscn` (display `SCN`, 1 SCN = 100,000,000 nscn) · bech32 prefix `saicon`
 - Supply ceiling 21,000,000 SCN; issuance goes through a single path (`x/rewards`)
 - Custom modules: `x/validatorregistry`, `x/compliance`, `x/participation`, `x/rewards`,
-  `x/stakeengine`, `x/delegationrouter`
+  `x/stakeengine`, `x/delegationrouter`, `x/entityregistry`, `x/randomness`, `x/selection`
 - Companion service: an indexer (the scoreboard API)
 
 ## Status
 
-**v0.11.1 is a DevNet release.** The Proof of Participation cycle runs end to end: scores and
-Empirical Points are computed and paid every epoch, and six invariants are checked every block and
-halt the chain if one is violated. Delegation routes itself: a delegator names a validator and,
-when that validator is at its cap, the rest of the stake is spread over other well-participating
-validators that have room. Each delegator may hold stake with at most three validators.
+**v0.12.0 is a DevNet release.** The active set has up to 53 seats by ranking and 22 by
+lottery. The chain starts the upgrade with the existing validator set and powers. In selected
+mode, voting power reflects participation and stake, subject to safety limits. The scoreboard
+reports the active mode and each validator's seat.
 
-What is **not** done yet: consensus voting power is still stock stake-weighted, the entity
-registry is ahead, the economic parameters are a DevNet baseline, and rewards are paid in DevNet
-coins only. This is not a production network and nothing on it has monetary value. The honest list of
-gaps is in [chain/docs/DEVELOPMENT.md](chain/docs/DEVELOPMENT.md), section 1.4, and the release
-history is in [chain/CHANGELOG.md](chain/CHANGELOG.md).
+Transaction fees follow consensus power in the block commit. The PoP issuance pool is divided
+equally among eligible validators before commission and delegation splits. A validator can
+request exit for the next epoch boundary. Its own stake returns 50 days after exit. Existing locks
+keep their expiry, and delegators keep the 21-day unbonding period.
+
+DevNet coins have no monetary value. See the [development guide](chain/docs/DEVELOPMENT.md)
+for protocol details and the [changelog](chain/CHANGELOG.md) for the upgrade procedure.
 
 ## Quick start
 
@@ -31,7 +33,7 @@ You need Docker with the Compose plugin. A single local node, using the public i
 ```bash
 docker run -d --name saicon -p 26657:26657 -p 1317:1317 \
   --entrypoint /usr/local/bin/entrypoint-singlenode.sh \
-  ghcr.io/saicon-network/saicon:v0.11.1
+  ghcr.io/saicon-network/saicon:v0.12.0
 ```
 
 The entrypoint creates a fresh single-validator chain on first start; `docker rm -f saicon`

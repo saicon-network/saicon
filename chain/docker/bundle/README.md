@@ -1,11 +1,12 @@
-# SAiCoN Node — Pre-built Release (v0.1.0)
+# SAICON Node — Pre-built Release (v0.1.0)
 
-Run a single-node SAiCoN localnet **without compiling anything**. The only requirement is
+Run a single-node SAICON localnet **without compiling anything**. The only requirement is
 Docker with the Compose v2 plugin. This bundle ships a pre-built image, so there is no Go
 toolchain and no source build involved.
 
-SAiCoN (**S**ustainable **AI** **Co**mpute **N**etwork) is a Cosmos SDK v0.53.8 /
-CometBFT v0.38.25 L1 with a Proof-of-Participation layer. Binary `saicond`, base denom
+SAICON (**S**ustainable **AI** **Co**mpute **N**etwork) is a Cosmos SDK v0.53.8 /
+CometBFT v0.38.25 L1 built on Proof of Decentralization (PoD).
+Proof of Participation (PoP) is a component of PoD. Binary `saicond`, base denom
 `nscn` (display `SCN` at exponent 8), bech32 prefix `saicon`.
 
 ## Contents

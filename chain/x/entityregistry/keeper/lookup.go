@@ -195,3 +195,15 @@ func (k Keeper) Tickets(ctx context.Context) ([]types.Ticket, error) {
 	}
 	return out, nil
 }
+
+// FrozenSeatOf returns the frozen seat a validator holds, if it holds one.
+func (k Keeper) FrozenSeatOf(ctx context.Context, val sdk.ValAddress) (types.FrozenSeat, bool, error) {
+	s, err := k.Frozen.Get(ctx, val)
+	if err != nil {
+		if errors.Is(err, collections.ErrNotFound) {
+			return types.FrozenSeat{}, false, nil
+		}
+		return types.FrozenSeat{}, false, err
+	}
+	return s, true, nil
+}

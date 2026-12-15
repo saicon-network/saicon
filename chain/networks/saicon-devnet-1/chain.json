@@ -3,8 +3,8 @@
   "chain_name": "saicondevnet",
   "chain_type": "cosmos",
   "chain_id": "saicon-devnet-1",
-  "pretty_name": "SAiCoN DevNet",
-  "description": "The development network of SAiCoN, a Proof-of-Participation chain: validators earn their place by taking part, and SCN is its staking and participation token.",
+  "pretty_name": "SAICON DevNet",
+  "description": "The development network of SAICON, a Proof-of-Decentralization chain: validators earn their place by taking part, and SCN is its staking and participation token.",
   "status": "live",
   "network_type": "devnet",
   "bech32_prefix": "saicon",
@@ -59,13 +59,13 @@
       {
         "id": "d6dd52e389f126b9323cd353fd65afed2d871aaf",
         "address": "p2p.saicon.world:26656",
-        "provider": "SAiCoN"
+        "provider": "SAICON"
       }
     ]
   },
   "apis": {
-    "rpc": [{ "address": "https://rpc.saicon.world", "provider": "SAiCoN" }],
-    "rest": [{ "address": "https://api.saicon.world", "provider": "SAiCoN" }],
+    "rpc": [{ "address": "https://rpc.saicon.world", "provider": "SAICON" }],
+    "rest": [{ "address": "https://api.saicon.world", "provider": "SAICON" }],
     "grpc": []
   },
   "explorers": [
@@ -76,5 +76,5 @@
       "account_page": "https://explorer.saicon.world/saicon/account/${accountAddress}"
     }
   ],
-  "keywords": ["proof-of-participation", "devnet"]
+  "keywords": ["proof-of-decentralization", "devnet"]
 }

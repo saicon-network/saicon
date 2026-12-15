@@ -27,7 +27,7 @@ type Keeper struct {
 	Schema collections.Schema
 	Params collections.Item[types.Params]
 
-	// ValidatorMetadata stores SAiCoN-specific validator state keyed by
+	// ValidatorMetadata stores SAICON-specific validator state keyed by
 	// validator operator address (sdk.ValAddress bytes).
 	// See ADR-0003 and chain/docs/validators/README.md §2.
 	ValidatorMetadata collections.Map[[]byte, types.ValidatorMetadata]

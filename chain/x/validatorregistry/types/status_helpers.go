@@ -48,7 +48,7 @@ func StatusFromString(s string) (Status, error) {
 	}
 }
 
-// ToBondStatus maps SAiCoN Status to Cosmos SDK BondStatus (lossy many-to-one).
+// ToBondStatus maps SAICON Status to Cosmos SDK BondStatus (lossy many-to-one).
 // See ADR-0003 §Mapping for rationale.
 func (s Status) ToBondStatus() stakingtypes.BondStatus {
 	switch s {

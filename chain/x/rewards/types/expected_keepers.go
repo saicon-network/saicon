@@ -107,3 +107,10 @@ type AuthKeeper interface {
 	GetModuleAddress(name string) sdk.AccAddress
 	GetAccount(context.Context, sdk.AccAddress) sdk.AccountI // only used for simulation
 }
+
+// ConsensusSetReader reports whether CometBFT holds a validator: x/selection's
+// ledger from v0.12.0 (S11 design R4). A bonded validator outside the
+// consensus set earns no PoP reward.
+type ConsensusSetReader interface {
+	InConsensusSet(ctx context.Context, val sdk.ValAddress) (bool, error)
+}

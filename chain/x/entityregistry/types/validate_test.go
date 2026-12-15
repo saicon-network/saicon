@@ -46,7 +46,7 @@ func TestValidateDisplayName(t *testing.T) {
 		name, v string
 		ok      bool
 	}{
-		{"ascii", "SAiCoN DevNet operator", true},
+		{"ascii", "SAICON DevNet operator", true},
 		{"cyrillic", "\u0401\u043b\u043a\u0430 Ltd", true},
 		{"64 bytes", strings.Repeat("a", 64), true},
 		{"empty", "", false},

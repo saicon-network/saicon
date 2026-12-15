@@ -2,6 +2,7 @@ package app
 
 import (
 	"io"
+	"reflect"
 
 	clienthelpers "cosmossdk.io/client/v2/helpers"
 	"cosmossdk.io/core/appmodule"
@@ -54,6 +55,8 @@ import (
 	participationmodulekeeper "github.com/saicon-network/saicon/chain/x/participation/keeper"
 	randomnessmodulekeeper "github.com/saicon-network/saicon/chain/x/randomness/keeper"
 	rewardsmodulekeeper "github.com/saicon-network/saicon/chain/x/rewards/keeper"
+	selectionmodulekeeper "github.com/saicon-network/saicon/chain/x/selection/keeper"
+	selectionmoduletypes "github.com/saicon-network/saicon/chain/x/selection/types"
 	stakeenginemodulekeeper "github.com/saicon-network/saicon/chain/x/stakeengine/keeper"
 	validatorregistrymodulekeeper "github.com/saicon-network/saicon/chain/x/validatorregistry/keeper"
 )
@@ -108,6 +111,10 @@ type App struct {
 	ICAHostKeeper       icahostkeeper.Keeper
 	TransferKeeper      ibctransferkeeper.Keeper
 
+	// msgRouter is the app's message router behind the commission guard: what
+	// x/gov, x/group, x/authz and the IBC keepers execute through (S11).
+	msgRouter baseapp.MessageRouter
+
 	// simulation manager
 	sm                      *module.SimulationManager
 	ValidatorregistryKeeper validatorregistrymodulekeeper.Keeper
@@ -117,6 +124,8 @@ type App struct {
 	StakeengineKeeper       stakeenginemodulekeeper.Keeper
 	EntityregistryKeeper    entityregistrymodulekeeper.Keeper
 	RandomnessKeeper        randomnessmodulekeeper.Keeper
+	SelectionKeeper         selectionmodulekeeper.Keeper
+	SelectionLedger         selectionmodulekeeper.Ledger
 }
 
 func init() {
@@ -131,7 +140,15 @@ func init() {
 // AppConfig returns the default app config.
 func AppConfig() depinject.Config {
 	return depinject.Configs(
+		// S11: x/slashing slashes with the stock power at the infraction, not
+		// the VP-derived power CometBFT reports (x/selection's adapter). Bound
+		// before appConfig, and to x/slashing alone.
+		depinject.BindInterfaceInModule(slashingtypes.ModuleName,
+			typeName(reflect.TypeOf((*slashingtypes.StakingKeeper)(nil)).Elem()),
+			typeName(reflect.TypeOf((*selectionmoduletypes.SlashingStakingKeeper)(nil)).Elem())),
 		appConfig,
+		// the commission guard on every non-transaction message path (S11)
+		commissionRouterConfig(),
 		depinject.Supply(
 			// supply custom module basics
 			map[string]module.AppModuleBasic{
@@ -206,6 +223,9 @@ func New(
 		&app.StakeengineKeeper,
 		&app.EntityregistryKeeper,
 		&app.RandomnessKeeper,
+		&app.msgRouter,
+		&app.SelectionKeeper,
+		&app.SelectionLedger,
 	); err != nil {
 		panic(err)
 	}
@@ -217,10 +237,19 @@ func New(
 	// build app
 	app.App = appBuilder.Build(db, traceStore, baseAppOptions...)
 
-	// V-3 and S6: install the ante handler. Runs the standard SDK ante chain,
-	// then the LockupDecorator (a locked validator cannot withdraw its own
-	// self-stake), then the CapsDecorator (the entry floor, the global cap and
-	// the per-validator cap). See app/ante.go.
+	// S11: x/selection returns the validator updates; x/staking's EndBlock is
+	// wrapped so its updates go into the stock-power history instead.
+	wrapStakingEndBlock(app.ModuleManager, app.SelectionLedger)
+
+	// v0.12.0: misbehaviour against a validator x/staking no longer holds is
+	// dropped before x/evidence's BeginBlock, which would fail the block on it.
+	wrapEvidenceBeginBlock(app.ModuleManager, app.StakingKeeper)
+
+	// V-3, S6 and S11: install the ante handler. Runs the standard SDK ante
+	// chain, then the OwnStakeDecorator (a validator cannot withdraw locked own
+	// stake, and leaves only through MsgRequestExit), then the CapsDecorator (the
+	// entry floor, the global cap and the per-validator cap), then the
+	// CommissionDecorator (the commission bounds). See app/ante.go.
 	anteHandler, err := NewAnteHandler(HandlerOptions{
 		HandlerOptions: ante.HandlerOptions{
 			AccountKeeper:   app.AuthKeeper,
@@ -229,8 +258,9 @@ func New(
 			FeegrantKeeper:  app.FeeGrantKeeper, // feegrant module IS enabled (app_config.go)
 			SigGasConsumer:  ante.DefaultSigVerificationGasConsumer,
 		},
-		LockupKeeper: app.ValidatorregistryKeeper,
-		CapsKeeper:   app.StakeengineKeeper,
+		OwnStakeKeeper:   app.ValidatorregistryKeeper,
+		CapsKeeper:       app.StakeengineKeeper,
+		CommissionKeeper: app.StakeengineKeeper,
 	})
 	if err != nil {
 		panic(err)

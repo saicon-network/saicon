@@ -14,7 +14,7 @@ const DefaultRewardPerEpochAmount uint64 = 1000000
 // RewardDenom is the base denom rewards are minted in (v0.1: hardcoded).
 const RewardDenom = "nscn"
 
-// maxSupplySCN is SAiCoN's fixed maximum supply in display units.
+// maxSupplySCN is SAICON's fixed maximum supply in display units.
 const maxSupplySCN = 21_000_000
 
 // MaxSupplyNscn is the hard supply ceiling in base units — 21,000,000 SCN, or

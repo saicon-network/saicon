@@ -114,3 +114,11 @@ type ParamSubspace interface {
 	Get(context.Context, []byte, interface{})
 	Set(context.Context, []byte, interface{})
 }
+
+// StakePowerReader converts a CometBFT power reported by evidence into the
+// power stock CometBFT gave the validator at that height: x/selection's
+// ledger from v0.12.0 (S11 design R4), so a sanction slashes the stake the
+// stock chain would.
+type StakePowerReader interface {
+	StockPowerAt(ctx context.Context, cons sdk.ConsAddress, height, reported int64) (int64, error)
+}

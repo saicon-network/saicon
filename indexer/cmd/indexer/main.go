@@ -1,4 +1,4 @@
-// Command indexer follows the SAiCoN chain and serves what it learns.
+// Command indexer follows the SAICON chain and serves what it learns.
 //
 // It must not be pointed at a validator node anywhere past the single-node
 // devnet: ADR-0015 separates retention from exposure precisely so continuous
@@ -662,9 +662,18 @@ func main() {
 		}
 	}()
 
+	mux := http.NewServeMux()
+	mux.Handle("/", api.New(s, status.ChainID, rpc.Tip, stopped))
+	monitor, err := chain.NewNodeMonitor(status.ChainID, env("INDEXER_NODE_SOURCES", rpcURL), rpcURL, restURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	mux.Handle("GET /v1/nodes", monitor)
+	go monitor.Run(ctx)
+
 	srv := &http.Server{
 		Addr:              listen,
-		Handler:           api.New(s, status.ChainID, rpc.Tip, stopped),
+		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,

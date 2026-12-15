@@ -28,8 +28,32 @@ func (m Migrator) Migrate1to2(ctx sdk.Context) error {
 	params.WarpRise = types.DefaultWarpRise()
 	params.WarpInitial = types.DefaultWarpInitial()
 	params.WarpThreshold = types.DefaultWarpThreshold()
-	if err := params.Validate(); err != nil {
+	// Only what this step owns: the PS v2 params are 2 -> 3's, still unset here.
+	if err := params.ValidateWarp(); err != nil {
 		return fmt.Errorf("participation migration 1 to 2: params: %w", err)
+	}
+	return m.k.Params.Set(ctx, params)
+}
+
+// Migrate2to3 brings in Participation Score v2 (S11): the three PS v2
+// parameters get their defaults (outage_uptime_floor 0.50,
+// outage_share_threshold 1/3, block_quality_min_expected 3), and the parameters
+// already stored are kept. The new state starts empty: the block-quality counts
+// fill from the upgrade block on, so the epoch in progress is measured on its
+// post-upgrade blocks for proposer turns and on all of them for uptime; the
+// governance record is seeded by the v0.12.0 upgrade from x/gov
+// (app/upgrade_v0120_ps.go). Closed snapshots are not rewritten: they keep
+// ps_version 0 and no PS v2 fields.
+func (m Migrator) Migrate2to3(ctx sdk.Context) error {
+	params, err := m.k.Params.Get(ctx)
+	if err != nil {
+		return fmt.Errorf("participation migration 2 to 3: reading params: %w", err)
+	}
+	params.OutageUptimeFloor = types.DefaultOutageUptimeFloor()
+	params.OutageShareThreshold = types.DefaultOutageShareThreshold()
+	params.BlockQualityMinExpected = types.DefaultBlockQualityMinExpected()
+	if err := params.Validate(); err != nil {
+		return fmt.Errorf("participation migration 2 to 3: params: %w", err)
 	}
 	return m.k.Params.Set(ctx, params)
 }

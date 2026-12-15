@@ -159,6 +159,12 @@ func (h Hooks) check(ctx context.Context, d sdk.AccAddress, v sdk.ValAddress, re
 				return errorsmod.Wrapf(vrtypes.ErrLockupActive,
 					"validator %s's own stake is locked until %s", v, unlockAt.UTC().Format("2006-01-02 15:04:05 MST"))
 			}
+			// A validator leaves through MsgRequestExit, at the epoch boundary
+			// (ADR-0017); the boundary's own undelegation carries the marker the
+			// registry recognises.
+			if err := h.k.registryKeeper.CheckOwnStakeRemaining(ctx, v, after); err != nil {
+				return err
+			}
 		}
 		// The operator's own stake is never a slot.
 		if shrinking || !rec.Existed {
@@ -251,7 +257,39 @@ func (h Hooks) BeforeDelegationRemoved(ctx context.Context, d sdk.AccAddress, v 
 	return h.check(ctx, d, v, true)
 }
 
-func (Hooks) AfterValidatorCreated(context.Context, sdk.ValAddress) error   { return nil }
+// AfterValidatorCreated applies the commission ceiling to a new validator on
+// every path a MsgCreateValidator takes: a transaction, x/gov, x/group, an ICA
+// host, authz. x/staking stores the validator with its commission before it
+// calls this hook, so the hook reads exactly what was declared; an error aborts
+// the message. The floor is x/staking's own check. Silent before this module's
+// params exist (gentxs, height 0 or a genesis with initial_height > 1): InitGenesis
+// clamps those validators instead.
+func (h Hooks) AfterValidatorCreated(ctx context.Context, v sdk.ValAddress) error {
+	if sdk.UnwrapSDKContext(ctx).BlockHeight() == 0 {
+		return nil
+	}
+	if ok, err := h.k.paramsExist(ctx); !ok || err != nil {
+		return err
+	}
+	val, err := h.k.stakingKeeper.GetValidator(ctx, v)
+	if err != nil {
+		return err
+	}
+	ceiling, err := h.k.MaxCommissionRate(ctx)
+	if err != nil {
+		return err
+	}
+	if err := types.CheckCommissionRate(val.Commission.Rate, ceiling); err != nil {
+		return err
+	}
+	return types.CheckCommissionMaxRate(val.Commission.MaxRate, ceiling)
+}
+
+// BeforeValidatorModified fires before x/staking writes a MsgEditValidator's new
+// rate, so it cannot see it. The ceiling holds on that path without it: every
+// validator's max rate is at most the ceiling (checked here at creation, clamped
+// at the upgrade, at genesis and when governance lowers the ceiling), and
+// x/staking refuses a rate above the max rate on every path.
 func (Hooks) BeforeValidatorModified(context.Context, sdk.ValAddress) error { return nil }
 func (Hooks) AfterValidatorRemoved(context.Context, sdk.ConsAddress, sdk.ValAddress) error {
 	return nil

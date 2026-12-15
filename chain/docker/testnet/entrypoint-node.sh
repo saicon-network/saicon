@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Per-node entrypoint for the 3-validator SAiCoN testnet.
+# Per-node entrypoint for the 3-validator SAICON testnet.
 # Requires NODE_INDEX (0/1/2). Waits for the shared peers.txt (written by
 # genesis-init) then starts the node with persistent_peers wired by docker DNS.
 set -euo pipefail

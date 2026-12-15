@@ -13,7 +13,7 @@ const scn int64 = 100_000_000
 
 // EntryFloorNscn is the minimum OWN self-bond a validator must bring to enter:
 // 2,000 SCN (project decision 2026-09-22). Tier 1 under ADR-0013: a code constant,
-// like the 60-day lock-up in x/validatorregistry/types/keys.go, so governance
+// like the lock-up bounds in x/validatorregistry/types/keys.go, so governance
 // cannot lower it — there is no parameter to set. Raising it is a binary change.
 const EntryFloorNscn int64 = 2_000 * scn
 
@@ -60,6 +60,7 @@ func DefaultParams() Params {
 		ExcludedAddresses:         []string{},
 		MaxValidatorsPerDelegator: 3,
 		MinDelegation:             MinDelegationDefault(),
+		MaxCommissionRate:         DefaultMaxCommissionRate(),
 	}
 }
 
@@ -118,6 +119,9 @@ func (p Params) Validate() error {
 		p.EntityCapFloor.GT(math.NewInt(maxEntityCapFloorNscn)) {
 		return fmt.Errorf("entity_cap_floor must be within [validator_cap_floor %s, %d] nscn, got %s",
 			p.ValidatorCapFloor, maxEntityCapFloorNscn, p.EntityCapFloor)
+	}
+	if err := ValidateCommissionCeiling(p.MaxCommissionRate); err != nil {
+		return err
 	}
 	if len(p.ExcludedAddresses) > 100 {
 		return fmt.Errorf("excluded_addresses holds at most 100 entries, got %d", len(p.ExcludedAddresses))

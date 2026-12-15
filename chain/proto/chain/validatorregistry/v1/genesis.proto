@@ -16,7 +16,7 @@ message GenesisState {
     (amino.dont_omitempty) = true
   ];
 
-  // validators is the registry as of the export: SAiCoN status, lock-up timing
+  // validators is the registry as of the export: SAICON status, lock-up timing
   // and the compliance mirror for every known validator.
   //
   // Without it an export/import cycle silently erases the whole registry: every

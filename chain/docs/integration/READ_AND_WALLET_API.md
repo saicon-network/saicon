@@ -1,4 +1,4 @@
-# SAiCoN — reading the chain, and connecting a wallet
+# SAICON — reading the chain, and connecting a wallet
 
 **For the web application's frontend developer.** Version 3, 22 October 2026.
 
@@ -27,13 +27,13 @@ Everything a page needs to connect a wallet and read the chain, with the endpoin
 | SDK / consensus | Cosmos SDK v0.53.8 · CometBFT 0.38.25 |
 | CORS | already open — `Access-Control-Allow-Origin: *`, methods `GET, POST, OPTIONS` |
 
-**Coin type 118 is the important line.** It means Keplr, Leap and Ledger reach SAiCoN
+**Coin type 118 is the important line.** It means Keplr, Leap and Ledger reach SAICON
 accounts on the standard path with no custom derivation. Connecting a wallet is a
 configuration task, not an integration project.
 
-**SAiCoN is a standard Cosmos SDK chain.** Everything you already know about connecting to
+**SAICON is a standard Cosmos SDK chain.** Everything you already know about connecting to
 and reading a Cosmos chain applies here unchanged — the same wallets, the same libraries,
-the same endpoint paths, the same public documentation. Only §5.4 is specific to SAiCoN;
+the same endpoint paths, the same public documentation. Only §5.4 is specific to SAICON;
 everything else in §5 is the Cosmos surface you would find on any chain in that ecosystem.
 
 ---
@@ -90,7 +90,7 @@ The site registers the chain with the wallet itself, at connect time, by calling
 chain; after that the chain behaves like any other in their wallet.
 
 The call is safe to leave in place permanently — `suggestChain` on an already-known chain is
-a no-op, and it stays correct once SAiCoN is listed in the Cosmos Chain Registry and wallets
+a no-op, and it stays correct once SAICON is listed in the Cosmos Chain Registry and wallets
 start resolving it on their own.
 
 ### 3.3 The payload
@@ -98,7 +98,7 @@ start resolving it on their own.
 ```js
 const SAICON_CHAIN = {
   chainId: 'saicon-devnet-1',
-  chainName: 'SAiCoN DevNet',
+  chainName: 'SAICON DevNet',
   rpc: 'https://rpc.saicon.world',
   rest: 'https://api.saicon.world',
   bip44: { coinType: 118 },
@@ -164,7 +164,7 @@ it from configuration so a later change on the chain does not require a frontend
 
 Standard Cosmos messages — send, delegate, undelegate, redelegate, withdraw rewards, vote —
 work as they do on any Cosmos chain, **with the stake limits of §5.5 on top**: a delegation can
-be refused with a SAiCoN error code, and a delegation flow should offer the routed delegation
+be refused with a SAICON error code, and a delegation flow should offer the routed delegation
 message of §5.5 rather than a plain `MsgDelegate`.
 
 ---
@@ -223,15 +223,15 @@ The hash is uppercase hex without a `0x` prefix.
 | Staking parameters | `REST /cosmos/staking/v1beta1/params` |
 | Signing info — uptime, jail state | `REST /cosmos/slashing/v1beta1/signing_infos` |
 
-### 5.4 SAiCoN's own endpoints
+### 5.4 SAICON's own endpoints
 
 Four of the modules the standard Cosmos set does not have (the other two, stake limits and
-routing, are §5.5). These are what makes a SAiCoN validator
+routing, are §5.5). These are what makes a SAICON validator
 page different from a generic Cosmos one.
 
 | Need | Call |
 |---|---|
-| SAiCoN registry status of every validator | `REST /saicon/chain/validatorregistry/v1/validators` |
+| SAICON registry status of every validator | `REST /saicon/chain/validatorregistry/v1/validators` |
 | …of one validator | `REST /saicon/chain/validatorregistry/v1/validators/{address}` |
 | Accumulated participation points | `REST /saicon/chain/participation/v1/ep/{address}` |
 | Participation score for one epoch | `REST /saicon/chain/participation/v1/snapshot/{address}/{epoch}` |
@@ -393,7 +393,7 @@ set once the network grows.
 
 **Wallet:**
 
-1. Connect works in Keplr and in Leap, from a clean browser profile with no prior SAiCoN
+1. Connect works in Keplr and in Leap, from a clean browser profile with no prior SAICON
    approval.
 2. Rejecting the approval dialog leaves the page usable and the button in its initial state.
 3. Switching account in the wallet updates the page without a reload.

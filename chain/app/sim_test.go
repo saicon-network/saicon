@@ -30,6 +30,8 @@ import (
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
+
+	selectiontypes "github.com/saicon-network/saicon/chain/x/selection/types"
 )
 
 const (
@@ -254,6 +256,14 @@ func TestAppImportExport(t *testing.T) {
 		authzkeeper.StoreKey:   {authzkeeper.GrantQueuePrefix},
 		feegrant.StoreKey:      {feegrant.FeeAllowanceQueueKeyPrefix},
 		slashingtypes.StoreKey: {slashingtypes.ValidatorMissedBlockBitmapKeyPrefix},
+		// An exported chain restarts on x/staking's set (S11 design, export
+		// and import): InitGenesis rebuilds the mirror from it at full stock
+		// power and counts every validator of it as having signed, since the
+		// chain starts signing with exactly that set. Before the export the
+		// mirror can lag x/staking's set under the change cap, and validators
+		// that entered and have not signed yet are listed, so neither is
+		// carried over and neither can compare equal.
+		selectiontypes.StoreKey: {selectiontypes.MirrorKey, selectiontypes.UnwatchedKey},
 	}
 
 	storeKeys := bApp.GetStoreKeys()

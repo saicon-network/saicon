@@ -350,8 +350,10 @@ func TestRoundOneIsAWarmUpAndRoundTwoDraws(t *testing.T) {
 // EP is compared with the control, not with an earlier height: x/participation
 // credits every validator one point per closed epoch, submitter or not, and
 // under withFastRounds an epoch is five blocks. What the draw must not do is
-// move a validator's EP away from the control's. (LastEpochUpdate moves with
-// every epoch too, so it is left out, epoch.go:157-160.)
+// move a validator's EP away from the control's. Both chains run on real
+// commits (withDoubleSignReady), so the EP compared is earned: every epoch
+// scored PS 100 and EP is genesis's 1 plus one per closed epoch. (LastEpochUpdate
+// moves with every epoch too, so it is left out.)
 func (c *testChain) untouchedAgainst(ctl *testChain, idx ...int) {
 	c.t.Helper()
 	require.Equal(c.t, ctl.height, c.height, "the control must stand at the same height")
@@ -386,9 +388,16 @@ func (c *testChain) untouchedAgainst(ctl *testChain, idx ...int) {
 		epRef, found, err := ctl.app.ParticipationKeeper.GetEP(cctx, v)
 		require.NoError(c.t, err)
 		require.True(c.t, found)
-		require.True(c.t, epRef.AccumulatedEp.IsPositive())
+		require.Equal(c.t, int64(1+epoch), epRef.AccumulatedEp.Int64(), "validator %d control EP", i)
 		require.True(c.t, epRef.AccumulatedEp.Equal(ep.AccumulatedEp),
 			"validator %d EP %s, control %s", i, ep.AccumulatedEp, epRef.AccumulatedEp)
+		for e := uint64(1); e <= epoch; e++ {
+			ps, found, err := c.app.ParticipationKeeper.GetSnapshot(ctx, e, v)
+			require.NoError(c.t, err)
+			require.True(c.t, found, "validator %d epoch %d has no PS", i, e)
+			require.NotNil(c.t, ps.Ps, "validator %d epoch %d", i, e)
+			require.Equal(c.t, "100.000000000000000000", ps.Ps.String(), "validator %d epoch %d PS", i, e)
+		}
 
 		for e := epoch - 2; e <= epoch; e++ {
 			snap, found, err := c.app.RewardsKeeper.GetRewardSnapshot(ctx, e, v)
@@ -416,7 +425,7 @@ func controlChain(t *testing.T, h int64, mutate ...func(codec.Codec, map[string]
 // a validator that did not submit keeps its registry status, its EP, its stake,
 // its reward decisions and its ticket, and its entity stays in the next pool.
 func TestAMissedQuorumSkipsAndNothingElseChanges(t *testing.T) {
-	c := newTestChain(t, withFastRounds())
+	c := newTestChain(t, withFastRounds(), withDoubleSignReady())
 	c.runTo(30)
 	c.submitGenesis(0, 1, 2) // block 31
 	c.runTo(40)
@@ -473,7 +482,7 @@ func TestAMissedQuorumSkipsAndNothingElseChanges(t *testing.T) {
 	ticketsAt60, err := c.app.EntityregistryKeeper.Tickets(c.ctx())
 	require.NoError(t, err)
 	require.Equal(t, ticketsAt50, ticketsAt60)
-	c.untouchedAgainst(controlChain(t, 60, withFastRounds()), 0, 1, 2)
+	c.untouchedAgainst(controlChain(t, 60, withFastRounds(), withDoubleSignReady()), 0, 1, 2)
 
 	epA, _, err := c.app.ParticipationKeeper.GetEP(c.ctx(), c.vals[0].val)
 	require.NoError(t, err)
@@ -769,7 +778,7 @@ func TestAKeyRotatedMidWindowCountsLater(t *testing.T) {
 // stake, EP, reward decisions and ticket are those of a chain that never ran
 // the draw, C's entity stays in every pool, and it can even be named a winner.
 func TestNotSubmittingCostsNothing(t *testing.T) {
-	c := newTestChain(t, withFastRounds())
+	c := newTestChain(t, withFastRounds(), withDoubleSignReady())
 	for _, opens := range []int64{30, 50, 70} {
 		c.runTo(opens)
 		c.submitGenesis(0, 1) // opens+1: A and B, never C
@@ -784,7 +793,7 @@ func TestNotSubmittingCostsNothing(t *testing.T) {
 		requireRecordMatchesTheFormulas(t, d, harnessVrfKey(0), harnessVrfKey(1))
 	}
 
-	c.untouchedAgainst(controlChain(t, 80, withFastRounds()), 0, 1, 2)
+	c.untouchedAgainst(controlChain(t, 80, withFastRounds(), withDoubleSignReady()), 0, 1, 2)
 	// C did nothing on this chain, yet its slashing and staking records are clean.
 	val, err := c.app.StakingKeeper.GetValidator(c.ctx(), c.vals[2].val)
 	require.NoError(t, err)

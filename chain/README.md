@@ -1,19 +1,20 @@
-# SAiCoN Chain
+# SAICON Chain
 
-> L1 network on Cosmos SDK / CometBFT with the **Proof of Participation** mechanism.
+> SAICON is a Layer 1 network built on **Proof of Decentralization (PoD)** using Cosmos SDK and CometBFT.
+> **Proof of Participation (PoP)** is the component of PoD that measures validator participation.
 >
-> Part of the [SAiCoN project](../README.md) (`saicon/chain/`).
+> Part of the [SAICON project](../README.md) (`saicon/chain/`).
 
 ---
 
 ## Status
 
-**A running developer network.** Six application modules beside the stock Cosmos SDK ones:
-the validator lifecycle with its lock-up and exit cooldown, the compliance ladder, participation
-scoring, the security-budget emission under the 21M ceiling, the stake limits with their queue,
-and the delegation router. Voting power is still stake-weighted (stock `x/staking` + CometBFT);
-participation-based selection is the next layer. Where each part stands, and the known
-limitations, are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) §1.
+**DevNet runs v0.11.0.** Use the compatible v0.11.1 image for a new node.
+**S11 (v0.12.0) is a release candidate.** The upgrade starts with the existing consensus set.
+At a successful rotation the chain selects validators by ranking and lottery. Participation then
+affects voting power and the distribution of transaction fees. Eligible validators in the set
+share the PoP epoch pool equally. See [the upgrade notes](CHANGELOG.md) and
+[the development guide](docs/DEVELOPMENT.md) §1 for the limits.
 
 ---
 
@@ -133,16 +134,16 @@ saicond query validatorregistry list-validators --status-filter bonding --home ~
 
 | Param | Value | Configurable in |
 |---|---|---|
-| Native denom | `scn` (display `SCN`) | `config.yml` |
+| DevNet base denom | `nscn` (100,000,000 nscn = 1 SCN) | `networks/saicon-devnet-1/genesis.json` |
 | Address prefix | `saicon` (bech32) | `app/app.go` (`AccountAddressPrefix`) |
 | Binary name | `saicond` | `cmd/saicond/` directory + `Name = "saicon"` in `app/app.go` |
 | Module path | `github.com/saicon-network/saicon/chain` | `go.mod` |
 
 ### Genesis accounts (dev only)
 
-`config.yml` creates:
+The local Ignite configuration (`config.yml`) uses its own `scn` denomination and creates:
 - `alice` — 200_000_000 scn + 20_000 token, bonded 100_000_000 scn as validator
-- `bob` — 100_000_000 scn + 10_000 token (also faucet)
+- `bob` — 100_000_000 scn + 10_000 token
 - Synthetic validators `validator1` (200M scn), `validator2` (100M scn)
 
 ⚠️ **These are dev keys in the `test` keyring** — NEVER use them in prod.
@@ -165,17 +166,20 @@ Standard Cosmos modules (code unmodified; slashing params overridden per ADR-001
   x/epochs · x/crisis · x/upgrade
   (x/mint REMOVED from the app — x/rewards is the only module that may mint)
 
-SAiCoN custom modules (implemented):
+SAICON custom modules (implemented):
   x/validatorregistry  — onboarding, Status model, lock-up, exit lifecycle
                          invariants V-1 (transitions), V-3 (lock-up), V-5 (cooldown)
   x/compliance         — C flag, evidence msgs, auto-quarantine/jail, double-sign hook,
                          governed unjail (cooldown + tombstone gate)
-  x/participation      — PS/EP computation per epoch, EP decay, invariant V-7
+  x/participation      — PS v2, EP, WARP and recovery outside the consensus set
   x/rewards            — security-budget emission under the 21M cap, gas-fee offset,
-                         eligibility gate ACTIVE ∧ C=1 ∧ EP>0 (invariant V-2)
+                         ACTIVE ∧ C=1 ∧ EP>0 and membership in the consensus set
   x/stakeengine        — entry floor, global and per-validator caps, stake queue
   x/delegationrouter   — routed delegation: the remainder past a validator's cap goes
                          to up to two more validators with room
+  x/entityregistry     — entity attestations, membership and caps
+  x/randomness         — VRF submissions and rotation seeds
+  x/selection          — validator seats, consensus power and rotation records
 ```
 
 ---

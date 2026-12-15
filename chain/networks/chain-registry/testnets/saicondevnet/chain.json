@@ -1,0 +1,117 @@
+{
+  "$schema": "../../chain.schema.json",
+  "chain_name": "saicondevnet",
+  "chain_type": "cosmos",
+  "chain_id": "saicon-devnet-1",
+  "pretty_name": "SAICON DevNet",
+  "description": "The development network of SAICON, a Proof-of-Decentralization chain: validators earn their place by taking part, and SCN is its staking and participation token.",
+  "status": "live",
+  "network_type": "devnet",
+  "bech32_prefix": "saicon",
+  "daemon_name": "saicond",
+  "node_home": "$HOME/.saicon",
+  "key_algos": [
+    "secp256k1"
+  ],
+  "slip44": 118,
+  "fees": {
+    "fee_tokens": [
+      {
+        "denom": "nscn",
+        "fixed_min_gas_price": 0,
+        "low_gas_price": 0,
+        "average_gas_price": 0,
+        "high_gas_price": 0
+      }
+    ]
+  },
+  "staking": {
+    "staking_tokens": [
+      {
+        "denom": "nscn"
+      }
+    ],
+    "lock_duration": {
+      "time": "1814400s"
+    }
+  },
+  "codebase": {
+    "git_repo": "https://github.com/saicon-network/saicon",
+    "recommended_version": "v0.11.1",
+    "compatible_versions": [
+      "v0.11.0",
+      "v0.11.1"
+    ],
+    "language": {
+      "type": "go",
+      "version": "1.25"
+    },
+    "binaries": {
+      "linux/amd64": "https://github.com/saicon-network/saicon/releases/download/v0.11.1/saicond_v0.11.1_linux_amd64?checksum=sha256:1eff8ac8ae0f970ee463909f43cacc0badbb8413202e1bfffd0573ac6fbd6415",
+      "linux/arm64": "https://github.com/saicon-network/saicon/releases/download/v0.11.1/saicond_v0.11.1_linux_arm64?checksum=sha256:a51eb77f999562955d27fe1dd4b5b36c6f15ed072e2686000235ee02ee9fb471",
+      "darwin/arm64": "https://github.com/saicon-network/saicon/releases/download/v0.11.1/saicond_v0.11.1_darwin_arm64?checksum=sha256:1c5221547ed7fe5de97defe607c2400bc857f9f14e6e719275d59169f2a11be5"
+    },
+    "sdk": {
+      "type": "cosmos",
+      "version": "0.53.8"
+    },
+    "consensus": {
+      "type": "cometbft",
+      "version": "0.38.25"
+    },
+    "genesis": {
+      "genesis_url": "https://raw.githubusercontent.com/saicon-network/saicon/main/chain/networks/saicon-devnet-1/genesis.json"
+    }
+  },
+  "logo_URIs": {
+    "png": "https://raw.githubusercontent.com/cosmos/chain-registry/master/testnets/saicondevnet/images/scn.png",
+    "svg": "https://raw.githubusercontent.com/cosmos/chain-registry/master/testnets/saicondevnet/images/scn.svg"
+  },
+  "images": [
+    {
+      "png": "https://raw.githubusercontent.com/cosmos/chain-registry/master/testnets/saicondevnet/images/scn.png",
+      "svg": "https://raw.githubusercontent.com/cosmos/chain-registry/master/testnets/saicondevnet/images/scn.svg",
+      "theme": {
+        "circle": false
+      }
+    }
+  ],
+  "peers": {
+    "seeds": [],
+    "persistent_peers": [
+      {
+        "id": "d6dd52e389f126b9323cd353fd65afed2d871aaf",
+        "address": "p2p.saicon.world:26656",
+        "provider": "SAICON"
+      }
+    ]
+  },
+  "apis": {
+    "rpc": [
+      {
+        "address": "https://rpc.saicon.world",
+        "provider": "SAICON"
+      }
+    ],
+    "rest": [
+      {
+        "address": "https://api.saicon.world",
+        "provider": "SAICON"
+      }
+    ],
+    "grpc": []
+  },
+  "explorers": [
+    {
+      "kind": "ping.pub",
+      "url": "https://explorer.saicon.world/saicon",
+      "tx_page": "https://explorer.saicon.world/saicon/tx/${txHash}",
+      "account_page": "https://explorer.saicon.world/saicon/account/${accountAddress}"
+    }
+  ],
+  "keywords": [
+    "proof-of-decentralization",
+    "devnet"
+  ],
+  "website": "https://saicon.world"
+}

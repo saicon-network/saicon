@@ -41,4 +41,8 @@ type ParticipationKeeper interface {
 
 type ValidatorregistryKeeper interface {
 	GetValidatorStatus(ctx context.Context, addr sdk.ValAddress) (validatorregistrytypes.Status, bool, error)
+	// HasExit reports an exit on the validator's record, pending or taken effect
+	// (ADR-0017): such a validator is leaving or has left, and takes no routed
+	// stake.
+	HasExit(ctx context.Context, val sdk.ValAddress) (bool, error)
 }

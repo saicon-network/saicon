@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"cosmossdk.io/core/address"
+	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 	"github.com/stretchr/testify/require"
@@ -236,4 +237,53 @@ func TestValidatorStatusInvariant_BadState(t *testing.T) {
 	msg, broken := f.keeper.ValidatorStatusInvariant(f.ctx)
 	require.True(t, broken, "invalid status must break the invariant")
 	require.Contains(t, msg, badAddr.String())
+}
+
+// The exit lifecycle (v0.12.0) widened types.StakingKeeper; the plain stub
+// answers "nothing there" for every new method. fakeStaking (exitstub_test.go)
+// is the stateful double the exit tests use.
+func (s stubStakingKeeper) GetDelegation(context.Context, sdk.AccAddress, sdk.ValAddress) (stakingtypes.Delegation, error) {
+	return stakingtypes.Delegation{}, stakingtypes.ErrNoDelegation
+}
+
+func (s stubStakingKeeper) HasMaxUnbondingDelegationEntries(context.Context, sdk.AccAddress, sdk.ValAddress) (bool, error) {
+	return false, nil
+}
+
+func (s stubStakingKeeper) Undelegate(context.Context, sdk.AccAddress, sdk.ValAddress, math.LegacyDec) (time.Time, math.Int, error) {
+	return time.Time{}, math.ZeroInt(), stakingtypes.ErrNoDelegation
+}
+
+func (s stubStakingKeeper) GetBondedValidatorsByPower(context.Context) ([]stakingtypes.Validator, error) {
+	return nil, nil
+}
+
+func (s stubStakingKeeper) Jail(context.Context, sdk.ConsAddress) error { return nil }
+
+// The 50-day return (v0.12.0) widened it again: the plain stub holds no
+// unbonding entries.
+func (s stubStakingKeeper) GetUnbondingType(context.Context, uint64) (stakingtypes.UnbondingType, error) {
+	return 0, stakingtypes.ErrNoUnbondingType
+}
+
+func (s stubStakingKeeper) GetUnbondingDelegationByUnbondingID(context.Context, uint64) (stakingtypes.UnbondingDelegation, error) {
+	return stakingtypes.UnbondingDelegation{}, stakingtypes.ErrNoUnbondingDelegation
+}
+
+func (s stubStakingKeeper) PutUnbondingOnHold(context.Context, uint64) error {
+	return stakingtypes.ErrUnbondingNotFound
+}
+
+func (s stubStakingKeeper) UnbondingCanComplete(context.Context, uint64) error {
+	return stakingtypes.ErrUnbondingNotFound
+}
+
+func (s stubStakingKeeper) IncrementUnbondingID(context.Context) (uint64, error) { return 1, nil }
+
+func (s stubStakingKeeper) SetUnbondingDelegation(context.Context, stakingtypes.UnbondingDelegation) error {
+	return nil
+}
+
+func (s stubStakingKeeper) SetUnbondingDelegationByUnbondingID(context.Context, stakingtypes.UnbondingDelegation, uint64) error {
+	return nil
 }

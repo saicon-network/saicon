@@ -56,12 +56,19 @@ func TestComputeEpoch_WarpStartsAtInitialThenFollowsTheScore(t *testing.T) {
 	requireSnapshotWarp(t, f, 1, val, "82") // history is not rewritten
 }
 
-// ADR-0009's newcomer exposure: one dead first epoch takes 80 to 28.
+// ADR-0009's newcomer exposure: one dead first epoch takes 80 to 28. Two
+// healthy validators beside it keep the epoch from being an outage: one dead
+// validator in three is exactly a third, which does not exceed the threshold
+// (S11 ruling 4).
 func TestComputeEpoch_DeadFirstEpochTakesANewcomerTo28(t *testing.T) {
 	val, fv := valFor("warp-dead-op-seed-aa", "warp-dead-cons-seedaa")
-	f := initEpochFixture(t, mockStakingKeeper{validators: []stakingtypes.ValidatorI{fv}})
+	h1, fh1 := valFor("warp-dead-op-seed-h1", "warp-dead-cons-seedh1")
+	h2, fh2 := valFor("warp-dead-op-seed-h2", "warp-dead-cons-seedh2")
+	f := initEpochFixture(t, mockStakingKeeper{validators: []stakingtypes.ValidatorI{fv, fh1, fh2}})
 
 	seedCounters(t, f, val, 0, 100)
+	seedCounters(t, f, h1, 100, 0)
+	seedCounters(t, f, h2, 100, 0)
 	require.NoError(t, f.keeper.ComputeEpoch(f.ctx, 1))
 	requireWarp(t, f, val, "28", 1)
 }
@@ -91,16 +98,24 @@ func TestComputeEpoch_WarpIsFrozenWhileNotActive(t *testing.T) {
 }
 
 // The warp_updated event carries what an indexer needs to redraw the curve.
+// Two healthy validators keep the epoch from being an outage.
 func TestComputeEpoch_EmitsWarpUpdated(t *testing.T) {
 	val, fv := valFor("warp-evt-op-seed-aaa", "warp-evt-cons-seed-aa")
-	f := initEpochFixture(t, mockStakingKeeper{validators: []stakingtypes.ValidatorI{fv}})
+	h1, fh1 := valFor("warp-evt-op-seed-hh1", "warp-evt-cons-seed-h1")
+	h2, fh2 := valFor("warp-evt-op-seed-hh2", "warp-evt-cons-seed-h2")
+	f := initEpochFixture(t, mockStakingKeeper{validators: []stakingtypes.ValidatorI{fv, fh1, fh2}})
 
 	seedCounters(t, f, val, 0, 100)
+	seedCounters(t, f, h1, 100, 0)
+	seedCounters(t, f, h2, 100, 0)
 	require.NoError(t, f.keeper.ComputeEpoch(f.ctx, 3))
 
 	var got map[string]string
 	for _, ev := range sdk.UnwrapSDKContext(f.ctx).EventManager().Events() {
 		if ev.Type != types.EventTypeWarpUpdated {
+			continue
+		}
+		if !hasAttr(ev, types.AttributeKeyValidator, val.String()) {
 			continue
 		}
 		require.Nil(t, got, "one warp_updated per validator per epoch")
@@ -242,4 +257,14 @@ func TestWarpInvariant(t *testing.T) {
 			require.Contains(t, msg, c.want)
 		})
 	}
+}
+
+// hasAttr reports whether ev carries the attribute key=value.
+func hasAttr(ev sdk.Event, key, value string) bool {
+	for _, a := range ev.Attributes {
+		if a.Key == key && a.Value == value {
+			return true
+		}
+	}
+	return false
 }

@@ -53,6 +53,9 @@ type ModuleInputs struct {
 	EvidenceKeeper       evidencekeeper.Keeper
 	EntityregistryKeeper entityregistrykeeper.Keeper
 	StakeengineKeeper    stakeenginekeeper.Keeper
+	// StakePower is x/selection's ledger (S11). It depends on x/staking only,
+	// so there is no cycle with x/selection, which reads this keeper.
+	StakePower types.StakePowerReader
 }
 
 type ModuleOutputs struct {
@@ -81,7 +84,7 @@ func ProvideModule(in ModuleInputs) ModuleOutputs {
 		evidenceStore{in.EvidenceKeeper},
 		in.EntityregistryKeeper,
 		in.StakeengineKeeper,
-	)
+	).WithStakePower(in.StakePower)
 	m := NewAppModule(in.Cdc, k, in.AuthKeeper, in.BankKeeper)
 
 	return ModuleOutputs{

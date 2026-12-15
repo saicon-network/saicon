@@ -33,7 +33,7 @@ func TestActivateOnBond_Unknown_AutoCreatesActive(t *testing.T) {
 	require.True(t, found)
 	require.Equal(t, types.Status_STATUS_ACTIVE, md.Status)
 	require.True(t, md.ComplianceFlag, "auto-created validator must be compliant by default")
-	require.Equal(t, types.DefaultLockupDurationSeconds, md.LockupDurationSeconds)
+	require.Zero(t, md.LockupDurationSeconds, "an auto-created validator carries no lock-up")
 	require.False(t, md.BondingStart.IsZero(), "bonding_start must be set")
 
 	// Collect all EventTypeStatusChanged events emitted during ActivateOnBond.

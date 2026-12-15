@@ -15,12 +15,15 @@ import (
 
 	"github.com/saicon-network/saicon/chain/x/randomness/keeper"
 	"github.com/saicon-network/saicon/chain/x/randomness/types"
+	selectiontypes "github.com/saicon-network/saicon/chain/x/selection/types"
 )
 
-// TestNothingOutsideReadsTheDraw keeps shadow mode structural (spec §10.3): no
-// non-test package outside x/randomness imports it, except app (wiring) and
-// cmd/saicond (the CLI). A selection layer that reads the seed must change this
-// test, in review.
+// TestNothingOutsideReadsTheDraw keeps the draw record this module's (spec
+// §10.3): no non-test package outside x/randomness imports it, except app
+// (wiring) and cmd/saicond (the CLI). Since S11 (v0.12.0) x/selection reads the
+// seed of a closed round, through its own interface and the plain-value readers
+// of seed_reader.go, and imports nothing of this module;
+// TestSelectionReadsOnlyTheSeed pins what it reads.
 func TestNothingOutsideReadsTheDraw(t *testing.T) {
 	root := filepath.Join("..", "..", "..") // chain/
 	allowed := []string{"x/randomness/", "app/", "cmd/saicond/"}
@@ -104,4 +107,17 @@ func TestTheKeeperExportsNoDrawReader(t *testing.T) {
 			require.NotEqualf(t, drawMap, field.Type, "Keeper.%s exposes the draw history", field.Name)
 		}
 	}
+}
+
+// TestSelectionReadsOnlyTheSeed: x/selection's view of this module is the
+// three seed readers, which return plain values. Widening it is a change to
+// what a seat depends on, made here, in review.
+func TestSelectionReadsOnlyTheSeed(t *testing.T) {
+	var _ selectiontypes.RandomnessKeeper = keeper.Keeper{}
+	it := reflect.TypeOf((*selectiontypes.RandomnessKeeper)(nil)).Elem()
+	var names []string
+	for i := 0; i < it.NumMethod(); i++ {
+		names = append(names, it.Method(i).Name)
+	}
+	require.Equal(t, []string{"ClosedRoundSeed", "FreshWindow", "LatestClosedRound"}, names)
 }

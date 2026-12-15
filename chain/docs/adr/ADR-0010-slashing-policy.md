@@ -38,7 +38,7 @@ to a live network other than through the upgrade handler and governance paths it
 both fractions (2026-07-28), the binary's default genesis carries them (2026-10-28), and the
 `v0.10.0` upgrade enforces them on a stored state (see the status table above).*
 
-SAiCoN runs the **unmodified Cosmos SDK v0.53.6 slashing defaults**. There is no slashing section
+SAICON runs the **unmodified Cosmos SDK v0.53.6 slashing defaults**. There is no slashing section
 in `chain/config.yml`, and `chain/docker/entrypoint-singlenode.sh` patches only `bank.denom_metadata`,
 the `x/mint` inflation fields (zeroed for the single mint path, B8),
 `participation.params.epoch_length_blocks` and `gov.params.voting_period` — it never touches
@@ -58,7 +58,7 @@ the Register's "current implementation 10%" describes a different codebase). §1
 "SDK slashing defaults unmodified (1%/5%)" as a known gap (DEVELOPMENT.md:62–63).
 
 Two distinct "jails" exist and the Register's wording collapses them. `x/slashing` sets a *jailed
-flag* on the staking validator; SAiCoN has its own `STATUS_JAILED` in the registry enum (ADR-0003).
+flag* on the staking validator; SAICON has its own `STATUS_JAILED` in the registry enum (ADR-0003).
 A downtime jail today produces the former: staking unbonds the validator, which fires
 `AfterValidatorBeginUnbonding` → `chain/x/validatorregistry/keeper/unbonding.go:75`, moving
 ACTIVE/QUARANTINED → **UNBONDING**, not JAILED. `STATUS_JAILED` is reached only through
@@ -125,7 +125,7 @@ Two parts of this row are **not defined by the Register and remain 🚧**:
 - **The window.** "Rolling signed-block window" is the SDK's `signed_blocks_window` /
   `min_signed_per_window` pair, which is already rolling (a missed-block bitmap over the last N
   blocks). The Register gives no N. The default 100/0.5 — jail after missing 51 of 100 blocks — was
-  never chosen for SAiCoN and is far tighter than production Cosmos chains. Needs a value; the
+  never chosen for SAICON and is far tighter than production Cosmos chains. Needs a value; the
   natural moment is the B1 consensus benchmark.
 - **"Confirmed common outage exempt" has no implementation and no design.** The WARP freeze
   (DEVELOPMENT.md:101–102) exempts the *reputation* layer, not the `x/slashing` jail. A total network
@@ -138,7 +138,7 @@ Two parts of this row are **not defined by the Register and remain 🚧**:
 
 ### 2. Double-sign — **10% of bonded**, WARP/PS → 0, C = 0, jail, permanent tombstone (recorded)
 
-`slash_fraction_double_sign = 0.10`, plus the SAiCoN-side consequences already shipped:
+`slash_fraction_double_sign = 0.10`, plus the SAICON-side consequences already shipped:
 `C = 0` and `STATUS_JAILED` via `x/compliance` (`compliance_state.go:84`), and a permanent
 `x/slashing` tombstone. The tombstone is genuinely permanent in code, and that rests on **two**
 message-level gates plus a hook that never reactivates a jailed validator. Every route into ACTIVE,
@@ -412,9 +412,9 @@ covers today.
   *Done:* the predicate is "any positive burn" (`hooks.go`), and the sanction's own slash is the one
   burn the hook is told to ignore.
 
-- **A third slash tier needs a SAiCoN-native slash path.** `x/slashing` carries exactly two fractions.
-  A coordinated-attack sanction must call `stakingKeeper.SlashWithInfractionReason` from a SAiCoN
-  module at a SAiCoN-computed fraction rather than forking the SDK — and it must classify itself
+- **A third slash tier needs a SAICON-native slash path.** `x/slashing` carries exactly two fractions.
+  A coordinated-attack sanction must call `stakingKeeper.SlashWithInfractionReason` from a SAICON
+  module at a SAICON-computed fraction rather than forking the SDK — and it must classify itself
   explicitly, because hook inference cannot tell an attack burn from a double-sign burn.
   `ComplianceEventType` has no value for it; the next free enum number is **6**
   (`chain/proto/chain/compliance/v1/types.proto:13–23`). *Built in S8:* the sanction calls
@@ -433,7 +433,7 @@ covers today.
 - **Downtime → 0 does not leave downtime unpunished today, but the punishment is thinner than the
   Register's row implies.** `x/slashing` jails unconditionally after the slash call
   (`cosmos-sdk@v0.53.6/x/slashing/keeper/infractions.go:148`), so with a zero fraction the jail, the
-  loss of the seat and the reward loss all still happen; the SAiCoN status goes ACTIVE → UNBONDING
+  loss of the seat and the reward loss all still happen; the SAICON status goes ACTIVE → UNBONDING
   (`unbonding.go:75`) and recovery is the ordinary re-bond path (ADR-0004). What does **not** exist is
   the WARP arm — the part the Register leans on. Until the WARP engine ships
   ([ADR-0009](ADR-0009-participation-score-and-warp.md) is written but proposed, and the engine is a

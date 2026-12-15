@@ -1,0 +1,232 @@
+syntax = "proto3";
+package chain.selection.v1;
+
+import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/saicon-network/saicon/chain/x/selection/types";
+
+// Mode is where the consensus set comes from. The zero value is never written.
+enum Mode {
+  MODE_UNSPECIFIED = 0;
+  // MODE_STOCK: the set moves toward x/staking's bonded set with its own
+  // powers: the validators it holds that x/staking bonds keep their seats at
+  // their stock power, and the others enter under the change cap.
+  MODE_STOCK = 1;
+  // MODE_SELECTED: the seats of the last applied rotation, each at its VP.
+  MODE_SELECTED = 2;
+}
+
+// SeatKind is how a validator came to sit in the consensus set.
+enum SeatKind {
+  SEAT_KIND_UNSPECIFIED = 0;
+  // SEAT_KIND_RANKING: one of the pool's best by WARP.
+  SEAT_KIND_RANKING = 1;
+  // SEAT_KIND_LOTTERY: drawn by its entity's ticket.
+  SEAT_KIND_LOTTERY = 2;
+  // SEAT_KIND_HELD_OVER: a leaving validator kept for one more rotation by the
+  // change cap.
+  SEAT_KIND_HELD_OVER = 3;
+  // SEAT_KIND_STOCK: in the stock set (stock mode).
+  SEAT_KIND_STOCK = 4;
+}
+
+// RotationOutcome is how a rotation ended.
+enum RotationOutcome {
+  ROTATION_OUTCOME_UNSPECIFIED = 0;
+  // ROTATION_OUTCOME_APPLIED: the seats were replaced.
+  ROTATION_OUTCOME_APPLIED = 1;
+  // ROTATION_OUTCOME_SKIPPED: the set was kept; reason says why.
+  ROTATION_OUTCOME_SKIPPED = 2;
+  // ROTATION_OUTCOME_FALLBACK: the rotation yielded fewer than min_seats seats;
+  // the set is kept and moves toward the stock set under the change cap.
+  ROTATION_OUTCOME_FALLBACK = 3;
+}
+
+// State is the module's singleton.
+message State {
+  Mode mode = 1;
+  // mode_reason says why the module is in stock mode; empty when selected.
+  string mode_reason = 2;
+  // last_round is the newest x/randomness round this module has processed.
+  uint64 last_round = 3;
+  // last_rotation_height and last_rotation_round are those of the last applied
+  // rotation; 0 before the first.
+  int64 last_rotation_height = 4;
+  uint64 last_rotation_round = 5;
+}
+
+// Seat is one seat of the selected set.
+message Seat {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  SeatKind kind = 2;
+  // vp is the validator's voting power at the last block, in nscn.
+  string vp = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+// ConsensusValidator is one entry of the mirror: what CometBFT holds once the
+// updates returned so far take effect.
+message ConsensusValidator {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  // pub_key is the consensus public key as a marshalled
+  // tendermint.crypto.PublicKey.
+  bytes pub_key = 2;
+  int64 power = 3;
+}
+
+// StockRecord is one update x/staking produced: the power stock CometBFT
+// would give the validator from effective_height on.
+message StockRecord {
+  string consensus_address = 1 [(cosmos_proto.scalar) = "cosmos.ConsensusAddressString"];
+  // effective_height is the height the update takes effect at: the height it
+  // was produced at plus 2.
+  int64 effective_height = 2;
+  int64 power = 3;
+  // stamped is true once time_before_effective is known.
+  bool stamped = 4;
+  // time_before_effective is the time of block effective_height - 1, written
+  // by that block; the record that precedes this one may be pruned once both
+  // this time and effective_height are older than the evidence limits.
+  google.protobuf.Timestamp time_before_effective = 5 [
+    (gogoproto.nullable) = false,
+    (gogoproto.stdtime) = true
+  ];
+}
+
+// PendingStamp lists the stock records written at height; the next block
+// stamps them.
+message PendingStamp {
+  int64 height = 1;
+  repeated string consensus_addresses = 2 [(cosmos_proto.scalar) = "cosmos.ConsensusAddressString"];
+}
+
+// Candidate is one bonded validator as a snapshot saw it.
+message Candidate {
+  string operator_address = 1 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  // group is the attested entity id the validator belongs to, the former
+  // entity id for a frozen seat, or the operator address when it has neither.
+  string group = 2;
+  // verified is true when the validator is a member of an attested entity:
+  // only such a validator can hold its entity's ticket.
+  bool verified = 3;
+  // warp is the stored WARP, or warp_initial for a validator never scored.
+  string warp = 4 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  string bonded = 5 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // capped is min(bonded, validator_cap).
+  string capped = 6 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // effective is capped after the entity stake cap.
+  string effective = 7 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // vp is floor(effective * warp / 100), or 0 when the candidate is excluded
+  // before the entity caps.
+  string vp = 8 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // excluded is why the candidate is not in the pool; empty when it is.
+  string excluded = 9;
+  // rank is the 1-based position in the pool; 0 when excluded.
+  uint32 rank = 10;
+}
+
+// Ticket is one verified entity's lottery ticket.
+message Ticket {
+  string entity_id = 1;
+  // holder is the entity's first member in the rest of the pool.
+  string holder = 2 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  // weight is q^2 with q = floor(WARP * 10^6) of the holder.
+  uint64 weight = 3;
+}
+
+// Snapshot is what a rotation reads, taken in the block x/randomness opens the
+// round's window: before any VRF output of the round is on chain.
+message Snapshot {
+  uint64 round = 1;
+  int64 height = 2;
+  // candidates are every bonded validator, pool first in rank order, then the
+  // excluded in comparator order.
+  repeated Candidate candidates = 3 [(gogoproto.nullable) = false];
+  // ranking is the ranking seats' validators in rank order.
+  repeated string ranking = 4 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  // tickets are in entity id order: the walk order of the draw.
+  repeated Ticket tickets = 5 [(gogoproto.nullable) = false];
+  // lottery_seats is the parameter as it was at the snapshot.
+  uint32 lottery_seats = 6;
+}
+
+// Rotation is the record of one rotation: its inputs and the resulting seats,
+// enough to recompute it.
+message Rotation {
+  uint64 round = 1;
+  int64 height = 2;
+  RotationOutcome outcome = 3;
+  // reason says why a rotation was skipped or fell back, that the change cap
+  // could not be met, that an exempt entrant was admitted, or that targets
+  // beyond the seat count were cut: fixed phrases joined by "; ".
+  string reason = 4;
+  // seed is the round's seed, 64 lowercase hex characters; empty when none.
+  string seed = 5;
+  // snapshot is the snapshot the rotation read; absent when it had none.
+  Snapshot snapshot = 6;
+  // drawn are the ticket holders in draw order.
+  repeated string drawn = 7 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  // dropped are targets that could not take a seat at the rotation, and
+  // targets beyond the seat count; their seats stay empty until the next
+  // rotation.
+  repeated string dropped = 8 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  // deferred are entering validators the change cap kept out.
+  repeated string deferred = 9 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  // held_over are leaving validators the change cap kept in.
+  repeated string held_over = 10 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+  // out_share is the share of the current power held by validators that leave.
+  string out_share = 11 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // in_share is the share of the new power held by validators that have not
+  // signed since they entered the set: the entering ones, and any held one
+  // that has not signed yet.
+  string in_share = 12 [
+    (cosmos_proto.scalar) = "cosmos.Dec",
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // cap_met is false when the change cap could not be met.
+  bool cap_met = 13;
+  // seats are the resulting seats; empty unless outcome is APPLIED.
+  repeated Seat seats = 14 [(gogoproto.nullable) = false];
+  // exempt is the one entrant admitted although no entrant fitted under the
+  // change cap (cap_met is then false); empty when none was.
+  string exempt = 15 [(cosmos_proto.scalar) = "cosmos.ValidatorAddressString"];
+}

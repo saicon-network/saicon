@@ -17,6 +17,7 @@
 #   IMAGE=saicon-node:x bash ./scripts/rehearse-cosmovisor.sh  # an image already built from it
 #   OLD_REF=v0.9.1 UPGRADE=v0.10.0 (defaults)                # the upgrade rehearsed
 #   OLD_REF=cfbd786 UPGRADE=v0.11.0                           # v0.10.2 -> v0.11.0
+#   OLD_REF=v0.11.1 UPGRADE=v0.12.0                           # v0.11.1 -> v0.12.0
 #   KEEP=1                                                    # keep containers, volumes, temp dir
 #
 # Needs docker, go, jq, python3 and git. Nothing is published on the host but a file
@@ -203,6 +204,20 @@ case "$UPGRADE" in
     ok "the v0.11.0 handler logged the S10 WARP params"
     eq "$(X q rewards voting-power-preview --home "$H" -o json | jq -r '.validators | length')" 1 \
       "validators in the voting-power preview after the upgrade"
+    ;;
+  v0.12.0)
+    eq "$(X q upgrade module_versions validatorregistry --home "$H" -o json | jq -r '.module_versions[0].version')" 2 \
+      "x/validatorregistry consensus version after the v0.12.0 handler"
+    logs_have "$C" "v0.12.0: running self-stake lock-ups keep their recorded expiry" \
+      || fail "the v0.12.0 handler's lock-up line is missing from the node's log"
+    ok "the v0.12.0 handler logged the running lock-ups"
+    CB=$(X q stakeengine commission-bounds --home "$H" -o json)
+    eq "$(jq -r '.min_commission_rate + " / " + .max_commission_rate' <<<"$CB")" \
+      "0.050000000000000000 / 0.200000000000000000" "the commission floor / ceiling after the v0.12.0 handler"
+    eq "$(X q upgrade module_versions participation --home "$H" -o json | jq -r '.module_versions[0].version')" 3 \
+      "x/participation consensus version after the v0.12.0 handler (PS v2)"
+    eq "$(X q selection params --home "$H" -o json | jq -r .params.min_seats)" 1 "x/selection min_seats after the v0.12.0 handler"
+    eq "$(X q selection active-set --home "$H" -o json | jq -r .mode)" MODE_STOCK "x/selection mode after the v0.12.0 handler"
     ;;
   *) fail "no post-upgrade check is written for $UPGRADE" ;;
 esac

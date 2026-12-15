@@ -117,20 +117,15 @@ func TestSelfStakeLockup(t *testing.T) {
 	})
 }
 
-// TestDefaultLockupIsSixtyDays pins the number itself, not the behaviour.
-//
-// Every other test in this package asserts against
-// types.DefaultLockupDurationSeconds symbolically, so they follow the constant
-// wherever it goes and would stay green if someone changed it. That is the right
-// shape for behaviour, and the wrong shape for a figure the white paper, the
-// lite paper and the public roadmap all publish: a silent edit here would make
-// those documents false without failing anything.
-//
-// Lowered from 180 days by project decision on 2026-09-22. Moving it again is a
-// deliberate act: change this test in the same commit, and the published
-// documents with it.
-func TestDefaultLockupIsSixtyDays(t *testing.T) {
-	const sixtyDays = int64(60 * 24 * 60 * 60)
-	require.Equal(t, sixtyDays, types.DefaultLockupDurationSeconds,
-		"default lock-up is a published protocol parameter; update the papers, the Register and the site in the same commit")
+// legacyLockup is the 60-day lock-up every validator received before v0.12.0.
+// Records carrying it keep it to their recorded expiry.
+const legacyLockup = int64(60 * 24 * 60 * 60)
+
+// A record written before v0.12.0 with the old 60-day default is still enforced
+// to its recorded expiry — not a second less, not a second more.
+func TestLegacyLockupStillEnforced(t *testing.T) {
+	start := time.Date(2026, 10, 22, 2, 44, 6, 0, time.UTC)
+	require.True(t, keeper.IsLocked(start, legacyLockup, start.Add(59*24*time.Hour)))
+	require.True(t, keeper.IsLocked(start, legacyLockup, start.Add(60*24*time.Hour-time.Second)))
+	require.False(t, keeper.IsLocked(start, legacyLockup, start.Add(60*24*time.Hour)))
 }

@@ -1,0 +1,31 @@
+syntax = "proto3";
+package chain.selection.v1;
+
+import "amino/amino.proto";
+import "chain/selection/v1/params.proto";
+import "chain/selection/v1/types.proto";
+import "gogoproto/gogo.proto";
+
+option go_package = "github.com/saicon-network/saicon/chain/x/selection/types";
+
+// GenesisState is the selection module's genesis. The seats and the mirror
+// are not part of it: InitGenesis always starts in stock mode, with the mirror
+// equal to x/staking's set, which is the set InitChain gives CometBFT.
+message GenesisState {
+  Params params = 1 [(gogoproto.nullable) = false, (amino.dont_omitempty) = true];
+  // state keeps the last round processed and the last rotation; its mode is
+  // stock whatever the export held.
+  State state = 2;
+  // snapshot is the pending snapshot, if one was taken.
+  Snapshot snapshot = 3;
+  // rotations are the last 52 rotation records.
+  repeated Rotation rotations = 4 [(gogoproto.nullable) = false];
+  // stock_history is the stock-power history. It is kept only when every
+  // record takes effect at or before the genesis height plus 2: a history
+  // from another height space (a zero-height export) is dropped and seeded
+  // anew from x/staking's set.
+  repeated StockRecord stock_history = 5 [(gogoproto.nullable) = false];
+  // pending lists the records written by the last block, which the first
+  // block stamps.
+  PendingStamp pending = 6;
+}

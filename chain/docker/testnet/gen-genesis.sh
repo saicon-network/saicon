@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deterministic, idempotent 3-validator genesis generator for the SAiCoN testnet.
+# Deterministic, idempotent 3-validator genesis generator for the SAICON testnet.
 #
 # Produces, under the shared /data volume:
 #   /data/node0, /data/node1, /data/node2   — per-node homes (identical genesis.json)
@@ -110,12 +110,12 @@ saicond genesis collect-gentxs --home /data/node0
 # Register bank DenomMetadata: base nscn (exp 0) -> display SCN (exp 8). 1 SCN = 1e8 nscn.
 GENESIS_FILE="/data/node0/config/genesis.json"
 jq '.app_state.bank.denom_metadata += [{
-  "description": "The native staking and participation token of SAiCoN.",
+  "description": "The native staking and participation token of SAICON.",
   "denom_units": [
     { "denom": "nscn", "exponent": 0, "aliases": ["satoshi-scn"] },
     { "denom": "SCN", "exponent": 8, "aliases": [] }
   ],
-  "base": "nscn", "display": "SCN", "name": "SAiCoN", "symbol": "SCN", "uri": "", "uri_hash": ""
+  "base": "nscn", "display": "SCN", "name": "SAICON", "symbol": "SCN", "uri": "", "uri_hash": ""
 }]' "${GENESIS_FILE}" > "${GENESIS_FILE}.tmp" && mv "${GENESIS_FILE}.tmp" "${GENESIS_FILE}"
 
 # --- slashing policy (Register v1.0 via ADR-0010) --------------------------
@@ -185,6 +185,14 @@ jq --arg u "${UNBONDING_SECONDS}s" \
     | .consensus.params.evidence.max_age_duration = $d' \
   "${GENESIS_FILE}" > "${GENESIS_FILE}.tmp" && mv "${GENESIS_FILE}.tmp" "${GENESIS_FILE}"
 
+# Commission bounds (S11): the floor, x/staking's min_commission_rate, is 5%, as
+# the v0.12.0 upgrade sets it (app/upgrade_v0120_commission.go); the SDK default
+# is 0. The ceiling, x/stakeengine's max_commission_rate, is the module default,
+# 20%. The gentxs above declare the CLI defaults, 10% with a 20% max rate, inside
+# both.
+jq '.app_state.staking.params.min_commission_rate = "0.050000000000000000"' \
+  "${GENESIS_FILE}" > "${GENESIS_FILE}.tmp" && mv "${GENESIS_FILE}.tmp" "${GENESIS_FILE}"
+
 # --- entity registry (S8, ADR-0014) -------------------------------------------
 # The activation gate admits a validator to ACTIVE only as a member of an attested
 # entity, and x/entityregistry's genesis runs before the gentxs bond the
@@ -210,7 +218,7 @@ for i in 0 1 2; do
   VRF_KEY_FILE_I="/data/node${i}/config/vrf_key.json"
   [ -f "${VRF_KEY_FILE_I}" ] || saicond vrf keygen --output "${VRF_KEY_FILE_I}" --home "/data/node${i}" >/dev/null
   VRF_PK_I="$(saicond vrf show --vrf-key-file "${VRF_KEY_FILE_I}")"
-  ROWS+="saicon-testnet-node${i}"$'\t'"SAiCoN testnet node${i}"$'\t'"${ENTITY_HASH}"$'\t'"${VALOPER}"$'\t'"${VRF_PK_I}"$'\n'
+  ROWS+="saicon-testnet-node${i}"$'\t'"SAICON testnet node${i}"$'\t'"${ENTITY_HASH}"$'\t'"${VALOPER}"$'\t'"${VRF_PK_I}"$'\n'
 done
 INITIAL_INPUT="$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')"
 ENTITIES="$(jq -Rnc --arg att "${ATTESTOR_ADDR}" \

@@ -13,7 +13,8 @@ import (
 // InitGenesis restores the module's state. A fresh genesis carries no cap
 // state: it is computed here — after x/staking and x/genutil, so the genesis
 // validators are bonded — and the caps exist from block 1 rather than from the
-// first epoch close.
+// first epoch close. The genesis validators' commissions are clamped into the
+// bounds here too, for the same reason.
 func (k Keeper) InitGenesis(ctx context.Context, gs types.GenesisState) error {
 	if err := k.Params.Set(ctx, gs.Params); err != nil {
 		return err
@@ -49,6 +50,13 @@ func (k Keeper) InitGenesis(ctx context.Context, gs types.GenesisState) error {
 	}
 	if msg, broken := k.EscrowInvariant(ctx); broken {
 		return errors.New(msg)
+	}
+	// The commission bounds hold from the first block (S11): a floor outside its
+	// limits or above the ceiling is refused, and a genesis validator outside the
+	// range — a gentx, or a staking genesis written by hand — is clamped into it,
+	// as the v0.12.0 upgrade does. An exported genesis is already inside it.
+	if _, err := k.ClampCommissions(ctx, types.ClampReasonGenesis); err != nil {
+		return fmt.Errorf("stakeengine genesis: commission bounds: %w", err)
 	}
 	return nil
 }

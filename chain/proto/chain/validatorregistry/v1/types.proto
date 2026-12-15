@@ -3,12 +3,13 @@ syntax = "proto3";
 package chain.validatorregistry.v1;
 
 import "chain/validatorregistry/v1/status.proto";
+import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/saicon-network/saicon/chain/x/validatorregistry/types";
 
-// ValidatorMetadata holds SAiCoN-specific validator state, extending Cosmos SDK
+// ValidatorMetadata holds SAICON-specific validator state, extending Cosmos SDK
 // x/staking with status enum, lock-up tracking, and compliance flag.
 //
 // Source-of-truth for: status, lock-up timing.
@@ -22,7 +23,7 @@ message ValidatorMetadata {
     (gogoproto.moretags) = "yaml:\"validator_address\""
   ];
 
-  // status is the current SAiCoN validator status (see Status enum).
+  // status is the current SAICON validator status (see Status enum).
   Status status = 2;
 
   // bonding_start is the timestamp when validator entered STATUS_BONDING.
@@ -84,4 +85,69 @@ message ValidatorMetadata {
   // before this field existed); the restore treats that as untrusted and returns
   // the validator QUARANTINED rather than ACTIVE.
   Status pre_unbonding_status = 10;
+
+  // exit is the validator's voluntary exit: requested through MsgRequestExit and
+  // applied in the first block after the next safe participation epoch boundary
+  // (T0). Absent when the validator never asked to exit, or once it returned to
+  // the bonded set after an effective exit.
+  ValidatorExit exit = 11;
+}
+
+// ValidatorExit records a voluntary exit and the moment it took effect.
+//
+// Pending: effective_height == 0. Effective: effective_height > 0, and
+// effective_time is T0 — the first block after the epoch boundary the exit was
+// due at, in whose BeginBlock the chain undelegated the operator's own stake;
+// x/staking takes the validator out of the set in that block's EndBlock.
+// Emission stops at T0; the epoch that closed at the boundary, the block before
+// T0, is the last one paid.
+message ValidatorExit {
+  // requested_height is the block in which MsgRequestExit was accepted.
+  int64 requested_height = 1;
+  // requested_time is that block's time.
+  google.protobuf.Timestamp requested_time = 2 [
+    (gogoproto.stdtime) = true,
+    (gogoproto.nullable) = false
+  ];
+  // effective_height is T0, the first block after the epoch boundary, in whose
+  // BeginBlock the exit took effect; zero while the exit is pending.
+  int64 effective_height = 3;
+  // effective_time is T0, the time of that block; zero while pending.
+  google.protobuf.Timestamp effective_time = 4 [
+    (gogoproto.stdtime) = true,
+    (gogoproto.nullable) = false
+  ];
+  // unbonded_amount is the operator's own stake, in nscn, put into unbonding at T0.
+  string unbonded_amount = 5 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  // unbonding_complete_time is when x/staking's unbonding entry for that stake
+  // matures (T0 plus the unbonding period); zero when nothing was unbonded. The
+  // entry is held past it: the stake comes back at stake_return_time.
+  google.protobuf.Timestamp unbonding_complete_time = 6 [
+    (gogoproto.stdtime) = true,
+    (gogoproto.nullable) = false
+  ];
+  // unbonding_id is x/staking's id of the unbonding entry that holds the own
+  // stake undelegated at T0 (put on hold at T0, released at stake_return_time);
+  // zero while pending, and when nothing was unbonded. A release after a
+  // zero-height restart may give the entry a new id, recorded here.
+  uint64 unbonding_id = 7;
+  // stake_return_time is when the own stake comes back: T0 plus the 50-day
+  // ExitStakeReturnPeriod (v0.12.0). Zero while pending.
+  google.protobuf.Timestamp stake_return_time = 8 [
+    (gogoproto.stdtime) = true,
+    (gogoproto.nullable) = false
+  ];
+  // stake_returned is true once the held stake has been paid back to the
+  // operator (or when nothing was held).
+  bool stake_returned = 9;
+  // stake_returned_time is the time of the block that paid it back; zero until
+  // then.
+  google.protobuf.Timestamp stake_returned_time = 10 [
+    (gogoproto.stdtime) = true,
+    (gogoproto.nullable) = false
+  ];
 }

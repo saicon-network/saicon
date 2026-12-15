@@ -15,7 +15,7 @@
 // recognised or are not ones a statically linked Apache-2.0 binary may carry, so
 // an unreviewed dependency cannot reach a release unnoticed. LICENSE and NOTICE in
 // the working directory, when present, are copied to the top of the output: they
-// are the terms of SAiCoN itself.
+// are the terms of SAICON itself.
 package main
 
 import (
@@ -70,7 +70,7 @@ var goos, goarch string
 // rebuildCmd name the program that source builds and how, so the same tool can
 // describe another binary shipped next to saicond (the image's cosmovisor).
 var sourceURL, sourceRef string
-var productName, rebuildCmd = "SAiCoN", "go build ./cmd/saicond"
+var productName, rebuildCmd = "SAICON", "go build ./cmd/saicond"
 
 func targetEnv() []string {
 	env := append(os.Environ(), "CGO_ENABLED=0")
@@ -90,7 +90,7 @@ func main() {
 	target := flag.String("pkg", "./cmd/saicond", "package whose binary is described")
 	flag.StringVar(&goos, "goos", "", "target GOOS (default: the host's)")
 	flag.StringVar(&goarch, "goarch", "", "target GOARCH (default: the host's)")
-	flag.StringVar(&sourceURL, "source", "https://github.com/saicon-network/saicon", "where the complete SAiCoN source is published")
+	flag.StringVar(&sourceURL, "source", "https://github.com/saicon-network/saicon", "where the complete SAICON source is published")
 	flag.StringVar(&sourceRef, "ref", "", "the release tag or commit the binary is built from")
 	flag.StringVar(&productName, "name", productName, "the program whose source -source names")
 	flag.StringVar(&rebuildCmd, "rebuild", rebuildCmd, "how that source builds the binary")

@@ -252,6 +252,16 @@ func (k Keeper) FillQueue(ctx context.Context) error {
 				return err
 			}
 			isActive = found && status == vrtypes.Status_STATUS_ACTIVE
+			if isActive {
+				// A validator leaving at the next boundary, or that left after
+				// the last one (an exit on its record, pending or effective), takes
+				// no new stake.
+				leaving, err := k.registryKeeper.HasExit(ctx, va)
+				if err != nil {
+					return err
+				}
+				isActive = !leaving
+			}
 			active[e.Validator] = isActive
 		}
 		if !isActive {
