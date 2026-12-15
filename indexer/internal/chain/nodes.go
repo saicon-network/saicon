@@ -103,7 +103,7 @@ func observeRPC[T any](ctx context.Context, endpoint string, result *T) bool {
 	if err != nil {
 		return false
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != 200 {
 		return false
 	}
@@ -374,7 +374,7 @@ func (m *NodeMonitor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	s := m.latest.Load()
 	if s == nil || time.Since(s.sampled) > 45*time.Second {
-		http.Error(w, "unavailable", 503)
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	out := *s
@@ -384,5 +384,5 @@ func (m *NodeMonitor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		out.Nodes[i] = n
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(out)
+	_ = json.NewEncoder(w).Encode(out)
 }

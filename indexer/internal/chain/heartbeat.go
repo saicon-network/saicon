@@ -135,7 +135,7 @@ func sendReport(ctx context.Context, network, base, dest string, key ed25519.Pri
 		} `json:"round_state"`
 	}
 	if observeRPC(ctx, base+"/consensus_state", &state) {
-		fmt.Sscanf(state.Round.Step, "%d/", &h.Round)
+		_, _ = fmt.Sscanf(state.Round.Step, "%d/", &h.Round)
 	}
 	b, err := json.Marshal(h)
 	if err != nil {
@@ -151,7 +151,7 @@ func sendReport(ctx context.Context, network, base, dest string, key ed25519.Pri
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != 204 {
 		return errors.New("observation rejected")
 	}

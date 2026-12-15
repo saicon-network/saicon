@@ -45,29 +45,29 @@ func TestNodeMonitor(t *testing.T) {
 					validator = ""
 				}
 			}
-			fmt.Fprintf(w, `{"result":{"node_info":{"id":"%s","network":"dev","moniker":"private"},"sync_info":{"latest_block_height":"%d","latest_block_time":"%s","catching_up":false}%s}}`, node, h, time.Now().UTC().Format(time.RFC3339), validator)
+			_, _ = fmt.Fprintf(w, `{"result":{"node_info":{"id":"%s","network":"dev","moniker":"private"},"sync_info":{"latest_block_height":"%d","latest_block_time":"%s","catching_up":false}%s}}`, node, h, time.Now().UTC().Format(time.RFC3339), validator)
 		case "/a/net_info", "/b/net_info":
 			if lost.Load() {
 				w.WriteHeader(503)
 				return
 			}
-			fmt.Fprintf(w, `{"result":{"peers":[{"node_info":{"id":"%s","network":"dev","listen_addr":"http://private","moniker":"validator"}},{"node_info":{"id":"%s","network":"dev"}}]}}`, peer, other)
+			_, _ = fmt.Fprintf(w, `{"result":{"peers":[{"node_info":{"id":"%s","network":"dev","listen_addr":"http://private","moniker":"validator"}},{"node_info":{"id":"%s","network":"dev"}}]}}`, peer, other)
 		case "/a/dump_consensus_state", "/b/dump_consensus_state":
-			fmt.Fprintf(w, `{"result":{"round_state":{"height":"51"},"peers":[{"node_address":"%s@private","peer_state":{"round_state":{"height":"999"}}}]}}`, peer)
+			_, _ = fmt.Fprintf(w, `{"result":{"round_state":{"height":"51"},"peers":[{"node_address":"%s@private","peer_state":{"round_state":{"height":"999"}}}]}}`, peer)
 		case "/validators":
 			if r.URL.Query().Get("height") != "50" {
 				t.Error("wrong validator set height")
 			}
-			w.Write(set)
+			_, _ = w.Write(set)
 		case "/saicon/chain/validatorregistry/v1/validators":
 			if r.Header.Get("x-cosmos-block-height") != "50" {
 				t.Error("wrong registry height")
 			}
 			w.Header().Set("X-Cosmos-Block-Height", "50")
 			if bonding.Load() {
-				fmt.Fprint(w, strings.ReplaceAll(string(registry), "STATUS_ACTIVE", "STATUS_BONDING"))
+				_, _ = fmt.Fprint(w, strings.ReplaceAll(string(registry), "STATUS_ACTIVE", "STATUS_BONDING"))
 			} else {
-				w.Write(registry)
+				_, _ = w.Write(registry)
 			}
 		case "/cosmos/staking/v1beta1/validators":
 			if missing.Load() {
@@ -78,7 +78,7 @@ func TestNodeMonitor(t *testing.T) {
 				t.Error("wrong staking height")
 			}
 			w.Header().Set("X-Cosmos-Block-Height", "50")
-			w.Write(staking)
+			_, _ = w.Write(staking)
 		default:
 			t.Errorf("unexpected request %s", r.URL.Path)
 		}
@@ -164,9 +164,9 @@ func TestNodeObserverTrustBoundary(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/redirect/status":
-			http.Redirect(w, r, "/private", 302)
+			http.Redirect(w, r, "/private", http.StatusFound)
 		case "/foreign/status":
-			fmt.Fprintf(w, `{"result":{"node_info":{"id":"%s","network":"other"}}}`, strings.Repeat("a", 40))
+			_, _ = fmt.Fprintf(w, `{"result":{"node_info":{"id":"%s","network":"other"}}}`, strings.Repeat("a", 40))
 		default:
 			t.Error("followed redirect or polled another network")
 		}
