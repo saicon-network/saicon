@@ -3,7 +3,12 @@
 ############################
 # Builder stage
 ############################
-FROM golang:1.25-alpine AS builder
+# The builder runs on the build machine's own platform and cross-compiles for the
+# image's (TARGETARCH, set by BuildKit for each platform of a multi-platform build),
+# so an arm64 image is compiled natively fast instead of under emulation. Only the
+# binaries that go into the image get GOARCH=$TARGETARCH; the helper tools run here.
+FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS builder
+ARG TARGETARCH
 
 # Pure-Go build (CGO disabled, goleveldb backend). No build-base/wasm needed.
 ENV CGO_ENABLED=0 \
@@ -26,7 +31,7 @@ COPY . .
 # Version/Commit are best-effort for a Docker build (no .git in context).
 ARG VERSION=dev
 ARG COMMIT=unknown
-RUN go build \
+RUN GOARCH="${TARGETARCH:-$(go env GOARCH)}" go build \
     -ldflags "-X github.com/cosmos/cosmos-sdk/version.Name=saicon \
               -X github.com/cosmos/cosmos-sdk/version.AppName=saicond \
               -X github.com/cosmos/cosmos-sdk/version.Version=${VERSION} \
@@ -36,7 +41,7 @@ RUN go build \
 # The licenses of everything linked into saicond, and the source of the MPL / LGPL
 # packages among it (./scripts/third-party-licenses). Fails the build on a module
 # whose terms are missing or not recognised.
-RUN go run ./scripts/third-party-licenses -out /out/licenses -goos linux -goarch "$(go env GOARCH)" -ref "${VERSION}"
+RUN go run ./scripts/third-party-licenses -out /out/licenses -goos linux -goarch "${TARGETARCH:-$(go env GOARCH)}" -ref "${VERSION}"
 
 # Cosmovisor runs saicond and, at the height of a governance upgrade, switches it to the
 # release the upgrade plan names (docker/entrypoint-singlenode.sh). Built here, pure Go
@@ -47,9 +52,9 @@ RUN go build -o /tmp/third-party-licenses ./scripts/third-party-licenses \
     && mkdir /tmp/cosmovisor && cd /tmp/cosmovisor \
     && go mod init saicon.local/cosmovisor-build \
     && go get "cosmossdk.io/tools/cosmovisor@${COSMOVISOR_VERSION}" \
-    && go build -o /out/cosmovisor cosmossdk.io/tools/cosmovisor/cmd/cosmovisor \
+    && GOARCH="${TARGETARCH:-$(go env GOARCH)}" go build -o /out/cosmovisor cosmossdk.io/tools/cosmovisor/cmd/cosmovisor \
     && /tmp/third-party-licenses -out /out/licenses-cosmovisor \
-         -pkg cosmossdk.io/tools/cosmovisor/cmd/cosmovisor -goos linux -goarch "$(go env GOARCH)" \
+         -pkg cosmossdk.io/tools/cosmovisor/cmd/cosmovisor -goos linux -goarch "${TARGETARCH:-$(go env GOARCH)}" \
          -name Cosmovisor -source https://github.com/cosmos/cosmos-sdk \
          -ref "tools/cosmovisor/${COSMOVISOR_VERSION}" -rebuild "go build ./tools/cosmovisor/cmd/cosmovisor"
 
