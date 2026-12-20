@@ -38,8 +38,6 @@ Joining involves the operator and the network's attestor:
 | creates a key and funds its account with at least **2,000 SCN** of its own, plus a little to spare | — |
 | registers the validator (`create-validator`) and checks its status | attests the validator's entity, which turns it from `STATUS_BONDING` to `STATUS_ACTIVE` |
 
-The stake is the operator's own: SCN are not handed out on request.
-
 Joining and bonding need no one's permission: there is no allow-list for running a node or for
 registering a validator. The one approval is the attestation (since v0.10.0): a validator that brings
 at least 2,000 SCN of its own, within the network's caps (§5), becomes active when it bonds *and* an
@@ -654,4 +652,4 @@ Open an issue at <https://github.com/saicon-network/saicon/issues/new/choose> an
 **Bug report**. The form asks for the `saicond version`, your profile, whether it runs in Docker or as a binary, the chain id, what you
 expected, what happened and the relevant log lines. **Never paste a mnemonic, `priv_validator_key.json`
 or `node_key.json`** — node ids, addresses and transaction hashes are fine. The forms cover running
-a node and bugs; requests for SCN or for an attestation are not handled there.
+a node and bugs.

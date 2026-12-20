@@ -296,8 +296,7 @@ ticket, and never photograph it.
 ### 9. Check your balance and entity attestation
 
 The example uses a 2,000 SCN self-bond. Allow an extra 100 SCN as a buffer. The account has to
-hold these SCN before this step: SCN are not handed out on request. The validator becomes active
-once its entity is attested.
+hold these SCN before this step. The validator becomes active once its entity is attested.
 
 ```bash
 docker exec $NAME saicond q bank balances <your-saicon1-address> --home $H

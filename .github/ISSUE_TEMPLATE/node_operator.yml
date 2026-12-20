@@ -7,7 +7,7 @@ body:
       value: |
         **Never paste a mnemonic, a private key, or the contents of `priv_validator_key.json` or `node_key.json`.**
         Addresses (`saicon1...`, `saiconvaloper...`), node ids and transaction hashes are public and welcome.
-        This form is for technical questions about running a node. Requests for SCN or for an entity attestation are not handled here.
+        This form is for technical questions about running a node.
   - type: input
     id: version
     attributes:
