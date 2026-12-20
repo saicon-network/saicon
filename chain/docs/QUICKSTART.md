@@ -161,7 +161,8 @@ docker ps -a --format '{{.Names}} {{.Status}}' | grep "^$NAME "   # your node, "
 A validator, a node that signs blocks, needs at least 2,000 SCN of its own stake, locked for 60 days
 after it bonds, and the attestation of the entity it belongs to. Three steps, on the node you have:
 restart it on the validator profile; create an operator key, which prints a 24-word recovery phrase;
-then ask the SAICON team for the stake and the attestation, and register the validator. The commands,
+then fund the operator account with at least 2,000 SCN of your own and register the validator. It
+becomes active once its entity is attested. SCN are not handed out on request. The commands,
 and how to keep the recovery phrase safe, are in
 [RUN_A_NODE.md, Become a validator](RUN_A_NODE.md#become-a-validator).
 

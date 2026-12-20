@@ -1,6 +1,5 @@
 name: Bug report
 description: Something in the chain, the CLI or the explorer behaves wrongly.
-title: ""
 labels: ["bug"]
 body:
   - type: markdown

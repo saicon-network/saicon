@@ -30,20 +30,22 @@
 
 ## 0. Who does what
 
-Joining is a hand-off between two people:
+Joining involves the operator and the network's attestor:
 
-| The joining operator | Someone who already holds SCN (on the DevNet: the SAICON team) |
+| The joining operator | The network's attestor |
 |---|---|
 | starts an empty node, gives it the network's genesis and a peer, waits for it to sync | — |
-| creates a key and sends its **address** | sends the operator at least **2,000 SCN** plus a little to spare |
-| registers the validator (`create-validator`) and checks its status | an **attestor** attests the validator's entity, which turns it from `STATUS_BONDING` to `STATUS_ACTIVE` |
+| creates a key and funds its account with at least **2,000 SCN** of its own, plus a little to spare | — |
+| registers the validator (`create-validator`) and checks its status | attests the validator's entity, which turns it from `STATUS_BONDING` to `STATUS_ACTIVE` |
+
+The stake is the operator's own: SCN are not handed out on request.
 
 Joining and bonding need no one's permission: there is no allow-list for running a node or for
 registering a validator. The one approval is the attestation (since v0.10.0): a validator that brings
 at least 2,000 SCN of its own, within the network's caps (§5), becomes active when it bonds *and* an
 attestor has attested the entity it belongs to. Until then it is bonded and signs blocks, but reads
-`STATUS_BONDING` and earns nothing. Ask the network's attestor to attest your validator's address; it can do so before
-you create the validator.
+`STATUS_BONDING` and earns nothing. The attestation can come before or after you create the
+validator.
 
 ## 1. What you need from the network
 
@@ -651,4 +653,5 @@ a few blocks old, from genesis; a DevNet node joins by the state sync of §2.
 Open an issue at <https://github.com/saicon-network/saicon/issues/new/choose> and pick **Node operator question** (running a node, syncing, peers, staking, sentries) or
 **Bug report**. The form asks for the `saicond version`, your profile, whether it runs in Docker or as a binary, the chain id, what you
 expected, what happened and the relevant log lines. **Never paste a mnemonic, `priv_validator_key.json`
-or `node_key.json`** — node ids, addresses and transaction hashes are fine.
+or `node_key.json`** — node ids, addresses and transaction hashes are fine. The forms cover running
+a node and bugs; requests for SCN or for an attestation are not handled there.
