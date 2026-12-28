@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	vrtypes "github.com/saicon-network/saicon/chain/x/validatorregistry/types"
 	"sort"
 	"strings"
 	"testing"
@@ -26,8 +27,8 @@ import (
 // valName is the consensus key name of genesis validator idx.
 func valName(idx int) string { return string(rune('A' + idx)) }
 
-// haltingDoubleSign is haltingBlock whose misbehaviour is genesis validator
-// idx's double-sign of the last block: x/slashing jails it and x/staking
+// haltingDoubleSign is haltingBlockWith whose misbehaviour is genesis
+// validator idx's double-sign of the last block: x/slashing jails it and x/staking
 // unbonds it in the same block. Since v0.12.0 (ADR-0017) an operator cannot
 // take out its whole stake outside an exit, and the last bonded validator's
 // exit is deferred, so on a one-validator chain jailing is how x/staking comes
@@ -239,14 +240,9 @@ func TestS11LastSeatJailedSeatsTheStockSetInFull(t *testing.T) {
 	requireReplaced(t, c, res)
 }
 
-// W3b-F3 on DevNet's shape: the seated validator leaves by an exit (ADR-0017)
-// after the lock-up. W1's "the last bonded validator never leaves" counts
-// x/staking's bonded set, A, B and C, so B's exit goes although B is the only
-// validator CometBFT holds. While it is pending B keeps its seat; at T0, the
-// block after the boundary, x/stakeengine undelegates B's own stake, x/staking
-// jails a validator whose self-delegation falls below its minimum and unbonds
-// it, and x/selection seats A and C in full in the same block.
-func TestS11LastSeatExitSeatsTheStockSetInFull(t *testing.T) {
+// The last powered validator cannot voluntarily leave even though two
+// other validators are bonded. Jailing above still replaces the set.
+func TestLastSeatExitWaitsForAnotherSeat(t *testing.T) {
 	c := oneSeatChain(t)
 	c.nextBlock(61 * 24 * time.Hour) // 46: past the 60-day lock-up
 	t0 := c.requestExit(c.vals[1])   // 47
@@ -255,8 +251,10 @@ func TestS11LastSeatExitSeatsTheStockSetInFull(t *testing.T) {
 	c.comet.requireNames("B")
 	require.True(t, c.exitOf(c.vals[1].val).IsPending(), "nothing happens up to the boundary")
 	res := c.nextBlock(time.Second) // T0
-	require.True(t, c.exitOf(c.vals[1].val).IsEffective())
-	requireReplaced(t, c, res)
+	require.True(t, c.exitOf(c.vals[1].val).IsPending())
+	require.Equal(t, []string{vrtypes.ExitDeferredLastValidator}, deferredReasons(res))
+	c.runTo(t0 + 3)
+	c.comet.requireNames("B")
 }
 
 // A validator CometBFT holds that has not signed since it entered counts in

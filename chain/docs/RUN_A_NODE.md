@@ -7,8 +7,9 @@ SAICON is a standard **Cosmos SDK** chain: Cosmos SDK v0.53.8 on **CometBFT** v0
 Cosmos SDK and CometBFT documentation, Keplr and Leap, and the usual Cosmos libraries all apply
 unchanged; this guide names what SAICON adds where it matters.
 
-The network you join is the **DevNet**, chain-id `saicon-devnet-1`. It runs **v0.11.0**, released on
-27 November 2026, which it took by a governance upgrade at height 630,000 on 28 November.
+The network you join is the **DevNet**, chain-id `saicon-devnet-1`. It has run **v0.13.0** since
+29 December 2026. Already running a node on v0.12.0?
+[Take the v0.13.0 upgrade](#take-the-v0130-upgrade).
 
 ## Pick your path
 
@@ -28,8 +29,8 @@ layout and the troubleshooting table are in [MULTINODE-JOIN.md](MULTINODE-JOIN.m
 - **Docker.** The DevNet steps need nothing else: every step that needs `wget` or `jq` runs them
   inside the node image. The checks of the [local networks](#run-a-local-network) use `curl` on the
   host.
-- **A Linux x86-64 machine** for a DevNet node. The image is published for `linux/amd64`; see
-  [ARM64 machines](#arm64-machines) for the alternatives.
+- **Linux on x86-64 or ARM64.** From v0.13.0 the image supports both architectures. See
+  [ARM64 machines](#arm64-machines) for earlier releases.
 - **Outbound HTTPS and outbound TCP 26656.** Open inbound 26656 only if other nodes should dial you.
 - **Hardware** per profile in [node-requirements.md](node-requirements.md). On the DevNet a
   validator needs 2 cores, 4 GB of RAM and 20 GB of SSD.
@@ -40,8 +41,8 @@ layout and the troubleshooting table are in [MULTINODE-JOIN.md](MULTINODE-JOIN.m
 
 ## Join the DevNet
 
-The node does not replay the chain from block 1. The DevNet took two upgrades in place (v0.10.0 at
-height 262,701 and v0.11.0 at 630,000), and its own node keeps only the last 302,400 blocks, the
+The node does not replay the chain from block 1. The DevNet took four upgrades in place (v0.10.0 at
+height 262,701, v0.11.0 at 630,000, v0.12.0 at 942,000 and v0.13.0 at 1,165,750), and its own node keeps only the last 302,400 blocks, the
 evidence window. So a new node restores a recent **state-sync snapshot**, which the DevNet offers
 every 1,000 blocks, checks it against a block hash it reads from the network, and follows the chain
 from there. It runs under **Cosmovisor**, as the image's entrypoint starts it, so it takes the next
@@ -52,23 +53,17 @@ set them again first ([coming back later](#coming-back-later)).
 
 ### 1. Pull the image of the release the network runs
 
-Downloads the v0.11.1 node image and checks that the DevNet runs the release it carries. The image is
-v0.11.1 because it prepares a node that state-syncs by itself (step 4); its `saicond` has the state
-machine of v0.11.0, the release the DevNet runs.
+Download the v0.13.0 image and check the network version.
 
 ```bash
-export DOCKER_DEFAULT_PLATFORM=linux/amd64
-IMG=ghcr.io/saicon-network/saicon:v0.11.1
+IMG=ghcr.io/saicon-network/saicon:v0.13.0
 docker pull $IMG
 docker run --rm --entrypoint sh $IMG -c 'saicond version; wget -qO- https://api.saicon.world/cosmos/base/tendermint/v1beta1/node_info | jq -r .application_version.version'
 ```
 
-**It worked if** the last command prints two lines: `v0.11.1` (the image) and `v0.11.0` (the
-network). This particular pair uses the same state machine. If the second line names a
-later minor release (`v0.12.0` or above), the network has upgraded since this guide was written: set
-`IMG` to that release's tag and run the step again. A node started from an image older than the
-network cannot follow it. A v0.12.0 binary must also wait for the governance upgrade.
-For an existing node, let Cosmovisor switch at the approved height. Do not reset the node.
+Use the image of the release the network runs. The network's own nodes can print a build name such
+as `dev-1cb604f7`, which is the same v0.13.0 code. An existing node keeps its data:
+[take the upgrade in place](#take-the-v0130-upgrade).
 
 ### 2. Create the node's home
 
@@ -121,8 +116,8 @@ same one twice is accepted.
 v1.2.2, a snapshot could restore the correct app hash but leave staking entries out of the
 fast index, causing a halt at the first new block.
 
-The v0.12.0 image uses IAVL v1.2.8 and leaves this setting alone. New restores on that
-version need no override. Keep `true` on previously restored nodes. A binary upgrade
+Images from v0.12.0 use IAVL v1.2.8 and leave this setting alone. New restores on those
+versions need no override. Keep `true` on previously restored nodes. A binary upgrade
 does not rebuild a damaged index.
 
 ### 4. Choose what it keeps, and start it
@@ -202,8 +197,7 @@ Steps 7 to 10 can come hours after step 6, in another terminal. Set the variable
 the values you used:
 
 ```bash
-export DOCKER_DEFAULT_PLATFORM=linux/amd64
-IMG=ghcr.io/saicon-network/saicon:v0.11.1    # step 1
+IMG=ghcr.io/saicon-network/saicon:v0.13.0    # step 1
 NAME=saicon-mynode                           # step 2
 H=/home/saicon/.saicon                       # step 2
 MONIKER=my-node                              # step 2
@@ -217,7 +211,8 @@ docker ps --filter name=$NAME --format '{{.Names}} {{.Status}}'
 - **Logs:** `docker logs --tail 50 $NAME`. Stop and start: `docker stop $NAME`, `docker start $NAME`.
 - **Upgrades** take care of themselves. At an upgrade's height `saicond` halts, Cosmovisor backs up
   `data/` (keep about twice its size free), downloads the release binary the upgrade names, checks
-  its SHA-256 and restarts the node on it. The binary that runs lives in the volume, not in the
+  its SHA-256 and restarts the node on it. When an upgrade names no download, place the binary
+  yourself, as [for v0.13.0](#take-the-v0130-upgrade). The binary that runs lives in the volume, not in the
   image: after an upgrade, run commands with `$H/cosmovisor/current/bin/saicond` instead of the
   image's `saicond`, which stays at the version you started with.
 - **Serving RPC or REST to others** is a deliberate step, never on a validator:
@@ -225,12 +220,39 @@ docker ps --filter name=$NAME --format '{{.Names}} {{.Status}}'
 - **Removing the node** for good: `docker rm -f $NAME && docker volume rm $NAME`. This deletes the
   keys in the volume as well.
 
+### Take the v0.13.0 upgrade
+
+The DevNet runs v0.13.0 from block 1,165,750 (29 December 2026). For this upgrade each operator puts
+the new binary in place. Your node keeps its data and keys. These commands copy the binary from the
+release image into the node's volume:
+
+```bash
+IMG=ghcr.io/saicon-network/saicon:v0.13.0
+NAME=saicon-mynode                           # step 2
+H=/home/saicon/.saicon                       # step 2
+docker pull $IMG
+docker run --rm -v $NAME:$H --entrypoint sh $IMG -c "D=$H/cosmovisor/upgrades/v0.13.0/bin; mkdir -p \$D && cp /usr/bin/saicond \$D/saicond.new && mv \$D/saicond.new \$D/saicond && \$D/saicond version"
+```
+
+**It worked if** it prints `v0.13.0`. A node waiting at the upgrade block finds the file within a
+minute, backs up its data and continues by itself. Check it after two minutes:
+
+```bash
+docker exec $NAME sh -c 'wget -qO- http://localhost:26657/abci_info | jq -r ".result.response | .version, .last_block_height"'
+```
+
+**It worked if** the first line is `v0.13.0` and the height grows when you run it again. If the
+container is stopped, start it with `docker start $NAME`.
+
 ### ARM64 machines
 
-The image is built for `linux/amd64`; on an ARM64 machine `docker pull` without
-`DOCKER_DEFAULT_PLATFORM=linux/amd64` fails with *no matching manifest for linux/arm64/v8*. With it,
-Docker runs the image under emulation, which is fine for a full node and a rehearsal and slower than
-native. For a validator on ARM64, run the release's `saicond_v0.11.0_linux_arm64` binary
+From v0.13.0 the image is published for both `linux/amd64` and `linux/arm64`.
+Docker selects the native image automatically. Run `unset DOCKER_DEFAULT_PLATFORM` if
+you previously forced emulation.
+
+Images through v0.12.0 support only `linux/amd64`. On ARM64, run
+`export DOCKER_DEFAULT_PLATFORM=linux/amd64` before pulling and running an earlier image.
+Emulation is slower. For a validator on these releases, use the native Linux ARM64 binary
 ([MULTINODE-JOIN.md §2, from the binary](MULTINODE-JOIN.md#from-the-binary)), checked against the
 release's `SHA256SUMS`. For v0.11.x binaries, set `iavl-disable-fastnode = true`
 in `app.toml` before the first start. A v0.11.x node that state-syncs without it can halt on its first block ([common issues](#common-issues)).
@@ -241,7 +263,7 @@ in `app.toml` before the first start. A v0.11.x node that state-syncs without it
 
 What a validator meets, in short, by version:
 
-| Rule | v0.11.x (the DevNet today) | v0.12.0 (once the DevNet takes that upgrade) |
+| Rule | v0.11.x | v0.12.0 and later (current DevNet) |
 |---|---|---|
 | Own stake to enter | at least **2,000 SCN** | unchanged |
 | Lock-up | your own stake is **locked for 60 days** after it bonds | **none**, unless you commit to one at registration; a lock recorded before v0.12.0 runs to its recorded expiry |
@@ -340,8 +362,8 @@ docker exec $NAME saicond q validatorregistry validator <your-saiconvaloper1-add
 **It worked if** the transaction shows `code: 0` (a `code: 0` at broadcast only means the mempool
 took it; the query by hash is the result), and the registry shows `STATUS_BONDING` until the entity
 is attested, then `STATUS_ACTIVE`. The validator earns once it is in the bonded set, `ACTIVE`,
-compliant and has Empirical Points, which accrue over closed epochs of 100 blocks. After the
-v0.12.0 upgrade it must also hold a place in the consensus set. The PoP reward is paid
+compliant and has Empirical Points, which accrue over closed epochs of 100 blocks. From
+v0.12.0 it must also hold a place in the consensus set. The PoP reward is paid
 through the standard staking rewards: commission to you, the rest to your delegators, your own
 self-delegation included. One transaction collects your commission and your self-delegation's
 share:
@@ -367,9 +389,8 @@ Each of these runs a chain of its own, from a fresh genesis, on your machine onl
 ### One node, from the published image
 
 ```bash
-export DOCKER_DEFAULT_PLATFORM=linux/amd64
 docker run -d --name saicon-local -p 26657:26657 -p 1317:1317 \
-  --entrypoint /usr/local/bin/entrypoint-singlenode.sh ghcr.io/saicon-network/saicon:v0.11.1
+  --entrypoint /usr/local/bin/entrypoint-singlenode.sh ghcr.io/saicon-network/saicon:v0.13.0
 sleep 20; curl -s localhost:26657/status | grep -o '"latest_block_height":"[0-9]*"'
 ```
 
@@ -423,7 +444,7 @@ docker build -t saicond:dev -f Dockerfile .   # the node image, as the compose f
 ```
 
 The release binaries for Linux (amd64, arm64) and macOS (arm64), with their `SHA256SUMS`, are on
-the release page: <https://github.com/saicon-network/saicon/releases/tag/v0.11.1>. Building, testing
+the release page: <https://github.com/saicon-network/saicon/releases/tag/v0.13.0>. Building, testing
 and the module layout: [chain/README.md](../README.md).
 
 ---
@@ -432,7 +453,7 @@ and the module layout: [chain/README.md](../README.md).
 
 | Symptom | Cause, and the fix |
 |---|---|
-| `no matching manifest for linux/arm64/v8` on `docker pull` | an ARM64 machine: `export DOCKER_DEFAULT_PLATFORM=linux/amd64` ([ARM64 machines](#arm64-machines)) |
+| `no matching manifest for linux/arm64/v8` on `docker pull` | On ARM64 through v0.12.0, run `export DOCKER_DEFAULT_PLATFORM=linux/amd64` ([ARM64 machines](#arm64-machines)) |
 | `validator set is empty after InitGenesis`, and the container restarts over and over | the genesis is the one `init` wrote: step 3 did not run, and the node was started without the check of step 4. Remove the container and the volume and start again from step 2 |
 | the log shows `initializing single-node chain` | the volume held no node home at all when the entrypoint started (steps 2 and 3 never ran on it), so it wrote a private chain: as above |
 | `BeginBlocker failed error="validator does not exist"`, then `CONSENSUS FAILURE!!!` (the node halts) or `Failed to process committed block` (the process exits and Docker restarts it), on the first block after the snapshot, **on the v0.11.0 image** | `app.toml` lacks `iavl-disable-fastnode = true`: the v0.11.0 image does not set it, the v0.11.1 image does. Set it and start again; the node executes the block and goes on: `docker stop $NAME`, then `docker run --rm -v $NAME:$H --entrypoint sed $IMG -i 's#^iavl-disable-fastnode = .*#iavl-disable-fastnode = true#' $H/config/app.toml`, then `docker start $NAME`. In a new terminal, set the variables first ([coming back later](#coming-back-later)). The same error on the v0.11.1 image: report it, with `docker logs --tail 50 $NAME` |

@@ -16,7 +16,8 @@ func TestParamsQuery(t *testing.T) {
 	params := types.DefaultParams()
 	require.NoError(t, f.keeper.Params.Set(f.ctx, params))
 
+	require.NoError(t, f.keeper.EpochState.Set(f.ctx, types.EpochState{LastClosedEpoch: 7, LastCloseHeight: 30}))
 	response, err := qs.Params(f.ctx, &types.QueryParamsRequest{})
 	require.NoError(t, err)
-	require.Equal(t, &types.QueryParamsResponse{Params: params}, response)
+	require.Equal(t, &types.QueryParamsResponse{Params: params, LastClosedEpoch: 7, LastCloseHeight: 30}, response)
 }

@@ -71,6 +71,8 @@ them. That is tier 3 by construction rather than by discipline.
 
 | Parameter | Bound | Enforced in |
 |---|---|---|
+| `x/participation.epoch_length_blocks` (S12) | Changed values 10–120960 inclusive, with `rotation_epochs × length > window_blocks` | participation `MsgUpdateParams` reads the current randomness parameters. With 7 epochs and a 100-block window the smallest length is 15. |
+| `staking.unbonding_time` (S12) | At least its stored value, initially 21 days | stakeengine `CheckCommissionMsg` in the ante handler and the execution router for governance, group, authz and ICA. A raise is permanent under governance and requires a separate evidence-window update. |
 | `x/participation.ep_decay` | `[0, 1)` | `x/participation/types/params.go` |
 | `x/rewards.budget_bonded_rate` | `[0, 1]` | `x/rewards/types/params.go` |
 | `x/rewards.budget_floor_rate` | `[0, 1]` | same |
@@ -86,15 +88,10 @@ them. That is tier 3 by construction rather than by discipline.
 | x/staking `min_commission_rate` (S11), the commission floor | `[0, 0.15]` and not above the ceiling; 0.05 from the `v0.12.0` upgrade | x/stakeengine, on x/staking's `MsgUpdateParams`: the ante and the router guard every message executor holds (`x/stakeengine/keeper/router_guard.go`). x/staking's own `Validate()` allows up to 1 |
 
 **Tier 1 — free within the type.** `x/entityregistry.attestors` (S8: at most 10, unique — a bound on
-the list's size, not on who is on it), `x/participation.epoch_length_blocks`,
+the list's size, not on who is on it),
 `x/rewards.blocks_per_year`, `x/rewards.enabled`, `x/compliance.unjail_cooldown_blocks`, and
-the SDK's own `staking.max_validators`, `staking.unbonding_time`, the slashing fractions, the
+the SDK's own `staking.max_validators`, the slashing fractions, the
 consensus evidence window and the governance voting periods.
-`x/participation.epoch_length_blocks` must not be raised until S12: a raise reuses epoch ids, and
-V-7 stops the chain at the first reused close that holds a snapshot of a validator no longer
-ACTIVE ([DEVELOPMENT.md](../DEVELOPMENT.md) §1.4). `staking.unbonding_time` must not be lowered:
-a redelegation slash can then fail the block, and the evidence window stops matching the
-unbonding period (DEVELOPMENT.md §1.4). Code bounds for both are planned for S12.
 
 `unjail_cooldown_blocks` does carry a `>= 0` check, which is type sanity for a signed integer
 rather than a policy bound — zero passes, and zero means no cooldown.
@@ -200,17 +197,11 @@ Rulings (the owner delegated the design calls):
   left to the workstreams that migrate its state — cost if wrong: a state imported from a v0.11.x
   export without the upgrade carries no ceiling and fails closed as above.
 
-## Open problem 1 (🚧) — three tier-1 parameters can switch off what the Register protects
+## Open problem 1 — remaining tier-1 controls
 
-The Register says governance may **not** "bypass/disable the participation layer". Two
-parameters do exactly that today, both reachable by an ordinary `MsgUpdateParams`:
-
-**`x/participation.epoch_length_blocks = 0`.** `Params.Validate()` tolerates zero deliberately
-— it is documented as "epoch tick disabled" and the storage scaffolding uses it — and
-`module.go` EndBlock returns early on it. No epoch ever closes, so no participation score is
-ever written, no EP ever accrues, and `EpochTarget` returns zero: emission stops with it. The
-handling is safe (no division by zero anywhere) but the effect is a silent, total switch-off of
-the mechanism the network is named after.
+S12 closes the epoch switch. Governance cannot change the length to zero.
+Genesis validation preserves legacy lengths, including zero, and an unchanged value
+does not prevent editing other parameters.
 
 **`x/rewards.enabled = false`.** An explicit kill switch, and a deliberate one (ADR-0011): it
 exists so a discovered emission fault can be stopped without halting the chain. That is a good
@@ -223,13 +214,9 @@ delay becomes a formality. This one is the cheapest to fix — a minimum has no 
 depending on it — and it is listed with the others because the pattern, not the individual
 parameter, is the finding.
 
-None of the three is a bug in the code — all behave exactly as written. The gap is that the Register
-forbids by prose what the parameter surface permits by construction. **Recommendation:** move all
-three to tier 2 — give `unjail_cooldown_blocks` a minimum, reject `epoch_length_blocks = 0` in
-`Validate()` once the scaffold tests no longer need it, and record `enabled` as a bounded
-emergency control with a stated expectation that it is re-enabled by a following proposal
-rather than left off. Not decided here: the first is a one-line change with no open question,
-the second changes test fixtures, and the third is a policy question about who may pull an
+The remaining recommendation is to give `unjail_cooldown_blocks` a minimum and
+record `enabled` as an emergency control with an explicit reactivation procedure.
+A policy decision is still needed on who may use the
 emergency brake and for how long.
 
 ## Open problem 2 (🚧) — the tiers say nothing about who proposes

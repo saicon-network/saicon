@@ -493,3 +493,33 @@ func TestComputeEpoch_EmitsScoreComputedEvent(t *testing.T) {
 	require.Equal(t, "0.900000000000000000", attrs[types.AttributeKeyScore])
 	require.Contains(t, attrs, types.AttributeKeyEPAfter)
 }
+
+type failFirstIteration struct {
+	mockStakingKeeper
+	calls int
+}
+
+func (s *failFirstIteration) IterateBondedValidatorsByPower(ctx context.Context, fn func(int64, stakingtypes.ValidatorI) bool) error {
+	s.calls++
+	if s.calls == 1 {
+		return stakingtypes.ErrNoValidatorFound
+	}
+	return s.mockStakingKeeper.IterateBondedValidatorsByPower(ctx, fn)
+}
+
+func TestFailedScoringConsumesID(t *testing.T) {
+	sk := &failFirstIteration{}
+	f := initEpochFixture(t, sk)
+	require.NoError(t, f.keeper.InitGenesis(f.ctx, *types.DefaultGenesis()))
+	m := module.NewAppModule(nil, f.keeper, nil, nil)
+	for i := int64(1); i <= 2; i++ {
+		h := i * int64(types.DefaultParams().EpochLengthBlocks)
+		ctx := sdk.UnwrapSDKContext(f.ctx).WithBlockHeight(h)
+		require.NoError(t, m.EndBlock(ctx))
+		id, closed, err := f.keeper.EpochClosedAt(ctx, h)
+		require.NoError(t, err)
+		require.True(t, closed)
+		require.Equal(t, uint64(i), id)
+		require.Equal(t, int(i), sk.calls)
+	}
+}

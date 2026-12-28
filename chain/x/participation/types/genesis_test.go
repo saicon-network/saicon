@@ -110,3 +110,13 @@ func TestGenesisState_ValidateWarps(t *testing.T) {
 		})
 	}
 }
+
+func TestExhaustedEpochGenesis(t *testing.T) {
+	gs := types.DefaultGenesis()
+	gs.EpochState = &types.EpochState{LastClosedEpoch: ^uint64(0)}
+	require.ErrorContains(t, gs.Validate(), "exhausted")
+	gs.EpochState = nil
+	gs.EmpiricalPoints = []types.EmpiricalPointsState{{LastEpochUpdate: ^uint64(0)}}
+	_, err := gs.InitialEpochState()
+	require.ErrorContains(t, err, "exhausted")
+}

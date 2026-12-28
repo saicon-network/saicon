@@ -27,8 +27,7 @@ import (
 // observed gas fees untouched for the next epoch. A partial epoch would strand
 // its mint in the module account where the carry does not see it.
 //
-// The epoch length is read from x/participation (EpochLength delegates to it) so
-// rewards fire on the SAME boundary participation uses — no duplicated param, no
+// Participation records the close before rewards run, preventing grid
 // drift. EndBlocker order is participation BEFORE rewards (app_config), so EP for
 // the current epoch is already accumulated when this runs. This method is the
 // unit-testable core of the rewards EndBlock (WI-016); module.EndBlock is a thin
@@ -36,17 +35,14 @@ import (
 func (k Keeper) MaybeRunEpoch(ctx context.Context, height int64) error {
 	sdkCtx := sdk.UnwrapSDKContext(ctx)
 
-	epochLen, err := k.EpochLength(ctx)
+	epochID, closed, err := k.participationKeeper.EpochClosedAt(ctx, height)
 	if err != nil {
-		sdkCtx.Logger().Error("rewards: failed to read epoch length in EndBlock", "height", height, "err", err)
+		sdkCtx.Logger().Error("rewards: failed to read epoch state", "height", height, "err", err)
 		return nil
 	}
-
-	if epochLen == 0 || height <= 1 || height%int64(epochLen) != 0 {
+	if !closed {
 		return nil
 	}
-
-	epochID := uint64(height) / epochLen
 	epochCtx, write := sdkCtx.CacheContext()
 	if err := k.DistributeEpochRewards(epochCtx, epochID); err != nil {
 		// Emission failure: log + continue (do NOT halt the chain on a money op).

@@ -606,6 +606,13 @@ the design notes (R1–R6). In short:
   rotation record carries the seed, the snapshot and every decision, so anyone can recompute
   the draw. Invariant V-17 is checked and logged, never halting.
 
+
+**Interim reward split (S12).** Eligible validators share issuance equally. Fees follow
+commit power. Fees displace issuance (ADR-0011 D2), so higher fees shift the combined
+split toward voting power without a governance decision. Before public testnet the plan
+is one pool with one normalised rule. Effective stake with a quality bonus of up to 20%
+(S-18, 2 September) is a research candidate pending checks on the current architecture.
+
 What it does not do: rewards ∝ VP (brief S-18); the B5 clamp; raising `staking.max_validators`
 (the pool is drawn from x/staking's bonded set, its top `max_validators` (75) by stake, so with
 75 seats the selection can remove validators from that set but never bring in a smaller one, and

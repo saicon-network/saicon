@@ -3,6 +3,7 @@ package keeper_test
 import (
 	"context"
 	"errors"
+	"math/rand"
 	"testing"
 	"time"
 
@@ -315,4 +316,87 @@ func TestAZeroHeightRestartRebasesAPendingExit(t *testing.T) {
 	again, err := g.keeper.ExportGenesis(g.ctx)
 	require.NoError(t, err)
 	require.NoError(t, again.Validate(), "the re-export is a valid genesis")
+}
+
+type exitMirror map[string]int64
+
+func (m exitMirror) ConsensusPowers(context.Context) (map[string]int64, error) { return m, nil }
+
+func TestExitPowerRules(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		powers []int64
+		jailed int
+		want   []bool
+	}{
+		{"no seats before and after first powered exit", []int64{0, 40, 0, 30, 30}, -1, []bool{true, true, true, false, false}},
+		{"last seat before two unseated", []int64{100, 0, 0}, -1, []bool{false, true, true}},
+		{"earlier jail excluded", []int64{10, 20, 50, 100}, 3, []bool{true, false, false}},
+		{"below third", []int64{10, 20, 70}, -1, []bool{true, true, false}},
+		{"exact third", []int64{10, 20, 60}, -1, []bool{true, false, false}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stakes := make([]int64, len(tc.powers))
+			for i := range stakes {
+				stakes[i] = 3000
+			}
+			f, sk, v := exitsFixture(t, stakes...)
+			m := exitMirror{}
+			for i, p := range tc.powers {
+				if p > 0 {
+					m[string(v[i])] = p
+				}
+				if i == tc.jailed {
+					sk.vals[string(v[i])].Jailed = true
+					continue
+				}
+				pend(t, f, v[i], int64(i+1))
+			}
+			f.keeper = f.keeper.WithConsensusSet(m)
+			require.NoError(t, f.keeper.ProcessExits(f.ctx, boundary))
+			for i, w := range tc.want {
+				require.Equal(t, w, exitOf(t, f, v[i]).IsEffective(), "validator %d", i)
+			}
+		})
+	}
+}
+
+func TestStockExitPower(t *testing.T) {
+	r := rand.New(rand.NewSource(20261228))
+	for trial := 0; trial < 100; trial++ {
+		stakes := make([]int64, 2+r.Intn(8))
+		for i := range stakes {
+			stakes[i] = 2000 + r.Int63n(100000)
+		}
+		run := func(mirror bool) []bool {
+			f, _, v := exitsFixture(t, stakes...)
+			m := exitMirror{}
+			for i, s := range stakes {
+				pend(t, f, v[i], int64(i+1))
+				if mirror {
+					m[string(v[i])] = s * 100
+				}
+			}
+			f.keeper = f.keeper.WithConsensusSet(m)
+			require.NoError(t, f.keeper.ProcessExits(f.ctx, boundary))
+			var result []bool
+			for _, a := range v {
+				result = append(result, exitOf(t, f, a).IsEffective())
+			}
+			return result
+		}
+		require.Equal(t, run(false), run(true))
+	}
+	// The final nscn clears the strict token limit but truncates in power.
+	for _, mirror := range []bool{true, false} {
+		f, sk, v := exitsFixture(t, 3000, 3000, 12000)
+		sk.vals[string(v[2])].Tokens = sk.vals[string(v[2])].Tokens.AddRaw(1)
+		if mirror {
+			f.keeper = f.keeper.WithConsensusSet(exitMirror{string(v[0]): 300000, string(v[1]): 300000, string(v[2]): 1200000})
+		}
+		pend(t, f, v[0], 1)
+		pend(t, f, v[1], 2)
+		require.NoError(t, f.keeper.ProcessExits(f.ctx, boundary))
+		require.Equal(t, mirror, exitOf(t, f, v[1]).IsPending())
+	}
 }

@@ -20,6 +20,9 @@ func DefaultGenesis() *GenesisState {
 // the address it carries, so an empty one would silently collapse rows together
 // on import rather than fail.
 func (gs GenesisState) Validate() error {
+	if _, err := gs.InitialEpochState(); err != nil {
+		return err
+	}
 	if err := gs.Params.Validate(); err != nil {
 		return err
 	}
@@ -202,4 +205,30 @@ func validateWarps(rows []WarpState, scores []ParticipationScoreSnapshot) error 
 		}
 	}
 	return nil
+}
+
+// InitialEpochState reconstructs the watermark of an export written before
+// v0.13.0. Its old boundary height cannot be inferred after a grid change.
+func (gs GenesisState) InitialEpochState() (EpochState, error) {
+	var last uint64
+	for _, v := range gs.Scores {
+		last = max(last, v.EpochId)
+	}
+	for _, v := range gs.EmpiricalPoints {
+		last = max(last, v.LastEpochUpdate)
+	}
+	for _, v := range gs.Warps {
+		last = max(last, v.LastEpoch)
+	}
+	if last == ^uint64(0) || (gs.EpochState != nil && gs.EpochState.LastClosedEpoch == ^uint64(0)) {
+		return EpochState{}, fmt.Errorf("participation genesis: epoch counter exhausted")
+	}
+	if gs.EpochState == nil {
+		return EpochState{LastClosedEpoch: last}, nil
+	}
+	s := *gs.EpochState
+	if s.LastClosedEpoch < last || s.LastCloseHeight < 0 || s.LastCloseHeight == 1 || (s.LastClosedEpoch == 0 && s.LastCloseHeight != 0) {
+		return EpochState{}, fmt.Errorf("invalid epoch state %v for history through epoch %d", s, last)
+	}
+	return s, nil
 }

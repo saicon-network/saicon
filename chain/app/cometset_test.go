@@ -245,16 +245,11 @@ func (s *cometSet) anySigned(set *cmttypes.ValidatorSet) bool {
 	return false
 }
 
-// haltingBlock runs one block whose updates CometBFT is expected to refuse,
-// and returns the block and CometBFT's error for its updates (nil if it
-// accepts them). CometBFT's state execution stops on that error: the chain
-// halts at this block, and the replay ends with it (c.comet is nil after).
-func (c *testChain) haltingBlock(step time.Duration, txs ...[]byte) (*abci.ResponseFinalizeBlock, error) {
-	c.t.Helper()
-	return c.haltingBlockWith(step, nil, txs...)
-}
-
-// haltingBlockWith is haltingBlock with the block's misbehaviour list.
+// haltingBlockWith runs one block, with the given misbehaviour list, whose
+// updates CometBFT is expected to refuse, and returns the block and
+// CometBFT's error for its updates (nil if it accepts them). CometBFT's state
+// execution stops on that error: the chain halts at this block, and the
+// replay ends with it (c.comet is nil after).
 func (c *testChain) haltingBlockWith(step time.Duration, misbehavior []abci.Misbehavior, txs ...[]byte) (*abci.ResponseFinalizeBlock, error) {
 	c.t.Helper()
 	require.NotNil(c.t, c.comet, "the replay is what sees CometBFT refuse the updates")

@@ -7,8 +7,8 @@ SAICON Blockchain Development Team
 ---
 
 *This document describes SAICON’s Proof of Decentralization (PoD) protocol. The section
-[Implementation Status](#12-implementation-status) covers the developer network and the
-S11 changes in progress for v0.12.0. Appendix A lists the phase of each parameter.*
+[Implementation Status](#12-implementation-status) records what runs on the public
+developer network, release v0.13.0. Appendix A lists the phase of each parameter.*
 
 ## Table of Contents
 
@@ -317,7 +317,7 @@ silence is never a cheaper strategy than reporting.
 
 **Empirical Points** start at zero on first observation. Each subsequent positive score adds
 one point. Idle periods can decay a positive balance toward one. A validator outside the
-consensus set receives no score and its points stay unchanged. In S11 the
+consensus set receives no score and its points stay unchanged. The
 **participation reward gate** admits a validator to the epoch pool only if
 
 ```
@@ -366,7 +366,7 @@ corrected afterwards would not be a draw.
 The active set is designed for **75 seats**, filled in two stages and redrawn every **7 epochs**.
 The set size is a governed staking parameter — changing it requires neither a restart nor a
 migration — and the final value is fixed by the consensus benchmark of Section 6.5. The
-S11 configuration allows up to 75 seats.
+public developer network runs this configuration, with room for 75 seats.
 
 **Seventy percent of the seats — 53 at 75, 42 at 60 — are deterministic** and go to the eligible
 validators with the highest reputation.
@@ -450,10 +450,9 @@ bounding it; a cap bounds it. Caps were measured in simulation; no penalty curve
 
 ### 7.1 Per-Validator Cap
 
-No validator's effective stake may exceed **2% of total bonded stake**. The base is read once
-per epoch and ratchets: it may rise freely between epochs but may fall only by a governed
-percentage per epoch, and a position pushed over the cap by a falling base is frozen rather
-than force-shed. Excess stake remains bonded and slashable. It adds no selected voting
+No validator's effective stake may exceed **2% of total bonded stake**. The base is a
+30-epoch moving average of total bonded stake, updated once per epoch, so the cap follows the
+network smoothly. A position above the cap takes no new stake and is not force-shed. Excess stake remains bonded and slashable. It adds no selected voting
 power. New delegations to a validator at its cap are routed elsewhere.
 
 ### 7.2 Entity Limits
@@ -496,9 +495,9 @@ Delegated stake is exposed to slashing on the same terms as self-bond.
 **Many small nodes.** Bounded by the entity limits: however many nodes an entity runs, it holds
 two seats, one ticket and 5% of stake.
 
-**Stake shock.** A large delegation exit lowers the cap base; the ratchet limits the fall per
-epoch and freezes over-cap positions, so the exit cannot be used to force other validators to
-shed stake in a single epoch.
+**Stake shock.** A large delegation exit lowers total bonded stake at once and
+the cap base only gradually, through the 30-epoch average. A position left above the cap keeps
+its stake, so an exit cannot be used to force other validators to shed theirs.
 
 ---
 
@@ -533,14 +532,15 @@ Emission is not a fixed inflation rate. It is derived each epoch from an **annua
 budget** — the amount the network commits to paying its validators — defined as
 
 ```
-AnnualSecurityBudget = clip( 0.15 × TotalBonded,  0.005 × Supply,  0.0075 × Supply )
+AnnualSecurityBudget = clip( 0.15 × TotalBonded,  0.005 × Supply,  0.0075 × Supply ) / 7
 ```
 
-that is, fifteen percent of bonded stake per year, bounded below by half a percent and above by
-three quarters of a percent of current supply. The epoch's target is the annual budget divided
-by the number of epochs in a year. At the current network snapshot this is approximately
-238 SCN per day at median bonding and 357 at full participation, a gross bonded yield of about
-15%. A flat emission of 1,100 per day was evaluated and rejected: it implied a yield of 46–70%
+that is, about 2.14% of bonded stake per year, bounded below by about 0.071% and above by about
+0.107% of current supply. The divisor of seven recalibrates the original rates and extends the
+network's issuance horizon by the same factor. The epoch's target is the annual budget divided
+by the number of epochs in a year. On the reference economic snapshot this is approximately
+34 SCN per day at the lower bound and 51 at the upper, a gross bonded yield of about 2.1%.
+A flat emission of 1,100 per day was evaluated and rejected: it implied a yield of 46–70%
 and exhausted the ceiling within nine years.
 
 ### 8.4 Transaction Fees
@@ -587,34 +587,12 @@ default are calibrated on testnet data (Section 11).
 
 ### 8.7 Long-Term Security
 
-At zero fee revenue the ceiling is reached in roughly the network's twenty-sixth year, after which
+At zero fee revenue the reference model reaches the ceiling after roughly 177 years, after which
 the security budget is funded by fees alone. The protocol's fee-displacement rule is designed for
 this transition: as usage grows, the share of the budget paid from fees grows with it, and the
 network's security spend becomes a function of its economic activity rather than of a
 depleting reserve. The post-ceiling funding rule — fees alone, a reserve accumulated in advance,
 or a bounded terminal issuance — is fixed before MainNet.
-
-### 8.8 Transition from the Existing Base Token
-
-The project's community holds an earlier token on the Base network today. The two environments
-run in parallel while the chain proves itself: the Base token remains the economic token there,
-SCN is the chain's own unit, and no balance moves between them. That parallel period is the
-one being built now, and during it there is no migration.
-
-The transition out of it is a single approved event rather than a drift. When the chain is judged
-to be past its launch risk — which means after the external security audit, the public testnet
-and MainNet genesis — the exchange into SCN is opened, circulation of the Base token is
-closed, and the remaining Base-side supply is burned. From that point SCN is the only token, and
-the two-token period is over.
-
-**The exchange is funded from tokens set aside for it, never from new issuance.** This follows
-from the supply design rather than from policy: the ceiling is a constant checked before every
-mint, and only one module can mint at all. A migration that issued against burned Base tokens would be a
-second issuing path, and the protocol does not have one. The reserve is therefore fixed at
-genesis — before the transition it funds, not at the moment of it.
-
-Because the transition follows the audit rather than preceding it, balances that become slashable
-stake land on a network whose slashing has been independently reviewed.
 
 ---
 
@@ -766,9 +744,8 @@ reward conservation error below 1.5 × 10⁻¹¹, and the supply ceiling was nev
 ### 11.2 Review and Follow-Up
 
 A review round re-ran four contested parts of the programme, and a set of eight follow-up
-studies extended it to the real, anonymised distribution of the pool that will migrate at
-MainNet — 2,063 holders — and to questions the original programme had not isolated. The
-principal results:
+studies extended it to a real, anonymised distribution of 2,063 holders and to questions the
+original programme had not isolated. The principal results:
 
 **Set size.** Seventy-five was preferred over sixty: worst-world P95 top-ten voting power
 38.3% → 34.2%, P05 Nakamoto coefficient 9 → 10.2, mean technical quality 95.42 → 94.60; the
@@ -785,10 +762,10 @@ with the top-ten voting-power share unchanged.
 rate of change, and the final step removed small operators from the admissible pool. A single
 floor was kept; it now stands at 2,000, set after this study rather than by it.
 
-**The per-validator cap on the real distribution.** At a one-to-one conversion, 3% is the
-smallest cap that admits essentially the whole migrating pool on day one; 5% adds no
+**The per-validator cap on the real distribution.** A 3% cap is the
+smallest that admits essentially the whole distribution on day one; 5% adds no
 acceptance and worsens concentration. The 2% cap's day-one queue arises from the epoch-start
-denominator and disappears against the post-migration base, which locates the question in the
+denominator and disappears once that stake is part of the base, which locates the question in the
 intake rule rather than in the cap.
 
 **Reputation scoring while governance is unmeasurable.** With the governance signal
@@ -809,10 +786,10 @@ This gradient was a simulation scenario. Section 8.5 describes the protocol rule
 governed range of 5–15% and a default of 10%; the study did not find a case for delaying
 commission updates.
 
-**The migrating distribution.** Gini 0.799, Herfindahl index 0.0057, the largest holder at
+**The holder distribution.** Gini 0.799, Herfindahl index 0.0057, the largest holder at
 2.9% and the top ten at 16.3%: concentrated but not extreme. Twenty-nine holders reach one third
-of the pool. The global bonded cap, not the per-validator cap, is the first limit the migration
-meets.
+of the pool. The global bonded cap, not the per-validator cap, is the first limit such a
+pool meets.
 
 ### 11.3 What Remains to Be Measured
 
@@ -828,17 +805,19 @@ by the consensus benchmark of Section 6.5.
 
 ### 12.1 What Runs
 
-The public developer network runs the four core application modules beside two that keep stake
-spread out — the stake engine (admission floor, per-validator and global caps, and a queue for
-stake past the global cap) and the delegation router (a delegation that reaches a validator's
-cap continues to other validators with room). The network also runs the participation gate,
+The public developer network runs release v0.13.0. Beside the four core application modules it
+runs the stake engine (admission floor, per-validator, entity and global caps, and a queue for
+stake past the global cap), the delegation router (a delegation that reaches a validator's cap
+continues to other validators with room), the entity registry, verifiable randomness and
+active-set selection. The network also runs the participation gate,
 the single mint path with the supply ceiling, the security-budget emission with fee displacement
 and remainder carry, the runtime invariants, and the public explorer, scoreboard and read
 interfaces of Appendix C.
 
-**S11 in progress (v0.12.0).** The release adds exit at epoch boundaries, commission bounds,
-three-signal scoring and selection of up to 53 seats by reputation and 22 by lottery using
-published VRF randomness. Sections 5.3 and 6.4 describe seat eligibility and power.
+Release v0.12.0 brought participation-based selection live: up to 53 seats by reputation and 22
+by lottery, drawn from published VRF randomness every seven epochs. It also introduced
+three-signal scoring, commission bounds, exit at epoch boundaries and the 50-day return of an
+operator's own stake. Sections 5.3 and 6.4 describe seat eligibility and power.
 
 ### 12.2 MainNet Readiness Criteria
 
@@ -866,7 +845,7 @@ The following values are design values in this paper and are finalised on public
 evidence before MainNet: the active-set size (60 or 75); the split between deterministic and
 lottery seats; the lottery ticket weight; the commission floor and range;
 the form of the global cap (hard cap or target ratio) and the on-chain definition of circulating
-supply; the migration intake rule; the destination of slashed stake; and the post-ceiling
+supply; the stake intake rule; the destination of slashed stake; and the post-ceiling
 funding rule.
 
 ---
@@ -919,8 +898,10 @@ are named, and each is fixed by evidence from the testnet rather than by prefere
 
 ## Appendix A: Protocol Parameters
 
-*Phase* indicates where a value takes effect: **S11** in progress for v0.12.0, **Live** on the developer network now; **TestNet**
+*Phase* indicates where a value takes effect: **Live** on the developer network now, release v0.13.0; **TestNet**
 when the corresponding layer ships; **MainNet** when finalised at genesis.
+On the developer network the per-validator and entity caps start from a floor of 2,000,000 SCN,
+which lets a small network operate; the percentages govern as bonded stake grows.
 
 | Parameter | Value | Phase |
 |---|---|---|
@@ -929,29 +910,29 @@ when the corresponding layer ships; **MainNet** when finalised at genesis.
 | Base unit · precision | `nscn` · 8 decimals | Live |
 | Block interval | ≈ 5 s | Live |
 | Epoch | fixed block count | Live |
-| Self-bond lock-up | none required; a voluntary lock of up to 10 years | S11 |
-| Exit | at the next epoch boundary; own stake returned 50 days later | S11 |
+| Self-bond lock-up | none required; a voluntary lock of up to 10 years | Live |
+| Exit | at the next epoch boundary; own stake returned 50 days later | Live |
 | Unbonding period | 21 days | Live |
-| Admission floor | 2,000 SCN self-bond | TestNet |
-| Participation-score weights | 0.50 uptime · 0.35 block quality · 0.15 governance | S11 |
+| Admission floor | 2,000 SCN self-bond | Live |
+| Participation-score weights | 0.50 uptime · 0.35 block quality · 0.15 governance | Live |
 | Reputation filter | fall 0.65 · recovery 0.10 | Live |
 | Eligibility threshold | 65 | Live |
 | Initial reputation | 80 | Live |
-| Active set | 75 seats: 70% deterministic + 30% lottery — 53 + 22 (Register v1.0 set 60 = 42 + 18; raised 3 September 2026) | S11; size confirmed MainNet |
-| Rotation | 7 epochs | S11 |
-| Ranking key | reputation | S11 |
+| Active set | 75 seats: 70% deterministic + 30% lottery — 53 + 22 (Register v1.0 set 60 = 42 + 18; raised 3 September 2026) | Live; size confirmed MainNet |
+| Rotation | 7 epochs | Live |
+| Ranking key | reputation | Live |
 | Lottery randomness | per-validator VRF | Live |
-| Voting power | stake after validator and entity caps × reputation / 100 × compliance (§6.4) | S11 |
-| Per-validator cap | 2% of total bonded; epoch-frozen base with downward ratchet | TestNet |
-| Entity limits | 5% stake · 2 seats · 1 lottery ticket | TestNet |
-| Global bonded cap | min(8% × ceiling, 60% × circulating) | TestNet |
-| Delegator split | ≤ 3 validators | TestNet |
-| Overflow routing | decentralization-aware | TestNet |
-| Security budget | clip(0.15 × bonded, 0.005 × supply, 0.0075 × supply) per year | Live |
+| Voting power | stake after validator and entity caps × reputation / 100 × compliance (§6.4) | Live |
+| Per-validator cap | 2% of the 30-epoch average of total bonded | Live |
+| Entity limits | 5% stake · 2 seats · 1 lottery ticket | Live |
+| Global bonded cap | min(8% × ceiling, 60% × circulating) | Live |
+| Delegator split | ≤ 3 validators | Live |
+| Overflow routing | decentralization-aware | Live |
+| Security budget | clip(0.15 × bonded, 0.005 × supply, 0.0075 × supply) / 7 per year | Live |
 | Fee displacement | fees reduce issuance | Live |
 | Remainder | carried forward, offsets issuance | Live |
-| Distribution | equal epoch shares after the gate · fees by previous commit power | S11 |
-| Commission | floor 5%, governed within 0–15% · ceiling 20%, governed within 5–25% | S11; finalised MainNet |
+| Distribution | equal epoch shares after the gate · fees by previous commit power | Live |
+| Commission | floor 5%, governed within 0–15% · ceiling 20%, governed within 5–25% | Live; finalised MainNet |
 | Downtime slash | 0 | Live |
 | Double-sign slash | 10% of bonded, permanent tombstone | Live |
 | Cartel ladder | warn ≥ 0.60 × 2 epochs · review ≥ 0.75 × 2 epochs + 2 evidence classes | TestNet |
@@ -981,7 +962,7 @@ epoch gate ⇔ status = ACTIVE ∧ C = 1 ∧ EP > 0 ∧ in consensus set
 
 VP      = min(bonded, validatorCap, remainingEntityCap) · WARP / 100 · C
 
-AnnualSecurityBudget = clip(0.15 · TotalBonded, 0.005 · Supply, 0.0075 · Supply)
+AnnualSecurityBudget = clip(0.15 · TotalBonded, 0.005 · Supply, 0.0075 · Supply) / 7
 EpochTarget          = AnnualSecurityBudget / EpochsPerYear
 Emission             = max(0, EpochTarget − GasFees − CarriedRemainder)
 Emission             = min(Emission, 21,000,000 − Supply)
@@ -1000,7 +981,8 @@ EpochPool            = Emission + CarriedRemainder
 | Derivation path | coin type 118 |
 
 Module queries are served under `/saicon/chain/{module}/v1/…` for the validator registry,
-participation, rewards and compliance. Amounts are transported as strings in base units.
+participation, rewards, compliance, the stake engine, the delegation router, the entity registry,
+randomness and selection. Amounts are transported as strings in base units.
 
 ---
 

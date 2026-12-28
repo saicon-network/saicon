@@ -37,12 +37,12 @@ func TestMsgUpdateParams(t *testing.T) {
 			expErrMsg: "invalid authority",
 		},
 		{
-			name: "send enabled param",
+			name: "refuse disabling epochs",
 			input: &types.MsgUpdateParams{
 				Authority: authorityStr,
 				Params:    types.NewParams(0, math.LegacyZeroDec()),
 			},
-			expErr: false,
+			expErr: true, expErrMsg: "epoch_length_blocks",
 		},
 		{
 			name: "all good",

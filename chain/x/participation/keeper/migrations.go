@@ -3,6 +3,8 @@ package keeper
 import (
 	"fmt"
 
+	"cosmossdk.io/collections"
+
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
 	"github.com/saicon-network/saicon/chain/x/participation/types"
@@ -56,4 +58,41 @@ func (m Migrator) Migrate2to3(ctx sdk.Context) error {
 		return fmt.Errorf("participation migration 2 to 3: params: %w", err)
 	}
 	return m.k.Params.Set(ctx, params)
+}
+
+// Migrate3to4 runs before block H. Scan history without materializing a
+// genesis export: earlier length changes can leave ids above the old grid.
+func (m Migrator) Migrate3to4(ctx sdk.Context) error {
+	k := m.k
+	l, err := k.EpochLengthBlocks(ctx)
+	if err != nil {
+		return err
+	}
+	var s types.EpochState
+	if h := ctx.BlockHeight(); h > 1 && l > 0 {
+		s.LastClosedEpoch = uint64(h-1) / l
+		s.LastCloseHeight = int64(s.LastClosedEpoch * l)
+		if s.LastCloseHeight == 1 {
+			s.LastCloseHeight = 0
+		}
+	}
+	if err := k.ParticipationScore.Walk(ctx, nil, func(key collections.Pair[uint64, []byte], row types.ParticipationScoreSnapshot) (bool, error) {
+		s.LastClosedEpoch = max(s.LastClosedEpoch, key.K1(), row.EpochId)
+		return false, nil
+	}); err != nil {
+		return err
+	}
+	if err := k.EmpiricalPoints.Walk(ctx, nil, func(_ []byte, row types.EmpiricalPointsState) (bool, error) {
+		s.LastClosedEpoch = max(s.LastClosedEpoch, row.LastEpochUpdate)
+		return false, nil
+	}); err != nil {
+		return err
+	}
+	if err := k.Warp.Walk(ctx, nil, func(_ []byte, row types.WarpState) (bool, error) {
+		s.LastClosedEpoch = max(s.LastClosedEpoch, row.LastEpoch)
+		return false, nil
+	}); err != nil {
+		return err
+	}
+	return k.EpochState.Set(ctx, s)
 }

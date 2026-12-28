@@ -70,6 +70,17 @@ func NewLedger(storeService corestore.KVStoreService, cdc codec.Codec, staking L
 	return l
 }
 
+// ConsensusPowers returns the post-update mirror by operator. An empty
+// result lets callers distinguish bootstrap from a validator without a seat.
+func (l Ledger) ConsensusPowers(ctx context.Context) (map[string]int64, error) {
+	powers := make(map[string]int64)
+	err := l.Mirror.Walk(ctx, nil, func(op []byte, v types.ConsensusValidator) (bool, error) {
+		powers[string(op)] = v.Power
+		return false, nil
+	})
+	return powers, err
+}
+
 // InConsensusSet reports whether CometBFT holds the validator (or will, two
 // blocks after the last update). An empty mirror is a store not yet
 // initialised: every validator counts as in the set, as in stock CometBFT.

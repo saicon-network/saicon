@@ -169,7 +169,8 @@ this release by a delegated decision (the design notes,
   and keeps the epoch WARP was last measured in. A validator punished before it was ever scored
   gets a zero row (`last_epoch` 0), so it does not later start from 80. The validator is then
   non-ACTIVE, so R5 keeps it at 0 until it returns. No closed snapshot is rewritten, its `warp`
-  included. x/compliance names the in-flight epoch, `ceil(h / L)`: epoch e closes in
+  included. From v0.13.0 x/compliance names the in-flight epoch as `LastClosedEpoch + 1`.
+  On the original fixed grid this equals `ceil(h / L)`. Epoch e closes in
   x/participation's EndBlock at h = e·L, so a slash in that block still belongs to e, and from
   e·L+1 on it belongs to e+1. That snapshot does not exist yet when the sanction lands, and V-7
   gives the jailed validator none, so in practice the sanction changes WARP and nothing else.
@@ -361,8 +362,8 @@ PS = Σ wᵢ·sᵢ / Σ wᵢ   over the signals with input,   w = 0.50 / 0.35 / 
   consecutive snapshots with
   `telemetry_missing`; an epoch in which the validator is not scored (not ACTIVE) ends it. The
   previous snapshot continues the run only if its epoch was the validator's last close (its EP
-  `last_epoch_update`): epoch ids are `height / epoch_length_blocks`, so a longer epoch reuses
-  ids and the snapshot under the previous id can be an old one. A validator with enough
+  `last_epoch_update`): before v0.13.0, a longer epoch could reuse a height-derived id
+  and expose an old snapshot under the previous id. A validator with enough
   observations that signed none of them scores **0** the same way, on uptime alone: block quality and
   governance are dropped for that epoch, so a vote no longer keeps an offline validator's PS
   above 0 and its EP growing.
@@ -490,7 +491,7 @@ PS = Σ wᵢ·sᵢ / Σ wᵢ   over the signals with input,   w = 0.50 / 0.35 / 
     set a positive downtime fraction, a validator zeroed after its first score would, once
     unjailed and unseated, recover from 0 in 16 closes, and one zeroed before its first
     score would keep its 0 row and stay out of the pool in selected mode (DEVELOPMENT.md
-    §1.4, planned for S12).
+    §1.4, decision deferred until at least S13).
   - *Cost if wrong:* a validator that is still broken comes back just the same: from 55 it
     crosses the threshold five closes after it left, is in the next round's pool and can be
     seated at that rotation, and then holds the seat until the rotation after, as any
@@ -533,15 +534,8 @@ What else ships with it:
   re-entered the set has no block-quality input; the uptime, block-quality and governance
   signals recompute from the counts on the snapshot; the outage flag is the same on every snapshot of
   the epoch; a held WARP did not move in the epoch and a stepped one reached the stored row.
-  After `epoch_length_blocks` grows, a reused epoch id can still hold snapshots of validators
-  not scored again; V-16b reads them too, so the bar it recomputes can differ from the close's
-  and log a false `telemetry_missing` breach, and a stale snapshot whose `outage` flag differs
-  from the new close's logs a false outage-flag breach, as does a stale snapshot of a
-  validator unseated since whose WARP has recovered under the same `last_epoch` (V-16b only
-  logs). V-7 halts on such a
-  snapshot when its validator is no longer ACTIVE, so until S12 governance must not raise
-  `epoch_length_blocks`; lowering it does not reuse ids (DEVELOPMENT.md §1.4; planned: epoch ids
-  continue across a length change and a zero-height export — S12).
+  From v0.13.0 the stored sequence reserves an id before scoring. V-7 and V-16b
+  inspect only the new close even after a length change or a zero-height restart.
 - **Events:** `participation_score_computed` gains `ps`, `uptime_signal`,
   `block_quality_signal`, `governance_signal`, `outage`, `telemetry_grace`; new
   `participation_outage` and `warp_held` (`reason` `outage` or `telemetry_grace`, `warp`).

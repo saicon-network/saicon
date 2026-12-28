@@ -171,4 +171,6 @@ message QueryParamsResponse {
     (gogoproto.nullable) = false,
     (amino.dont_omitempty) = true
   ];
+  uint64 last_closed_epoch = 2;
+  int64 last_close_height = 3;
 }

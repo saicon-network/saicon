@@ -343,6 +343,13 @@ conservation silently.
 
 ### D6 — Distribution ∝ final VP, EP gate underneath, commission (RECORDED)
 
+**Interim reward split (S12).** Eligible validators share issuance equally. Fees follow
+commit power. Fees displace issuance (ADR-0011 D2), so higher fees shift the combined
+split toward voting power without a governance decision. Before public testnet the plan
+is one pool with one normalised rule. Effective stake with a quality bonus of up to 20%
+(S-18, 2 September) is a research candidate pending checks on the current architecture.
+
+
 - `reward(v) = TotalRewardPool · VP(v) / Σ VP` over the **eligible active set**
   (`DEVELOPMENT.md:148`, `:258`). `VP = min(bonded, validatorCap) · WARP/100 · C` — defined by
   [ADR-0008](ADR-0008-voting-power-and-selection.md), which this ADR depends on and does not

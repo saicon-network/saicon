@@ -281,3 +281,35 @@ func TestAnExitedValidatorReturnsOnlyAfterItsStakeIsBack(t *testing.T) {
 	require.Nil(t, md.Exit, "a real return clears the exit")
 	c.requireInvariants()
 }
+
+// A and B together have less than a third of the stake. The rotation at
+// the boundary gives them more than a third of consensus power.
+func TestExitUsesBoundaryRotation(t *testing.T) {
+	c := newTestChain(t, withDoubleSignReady(), withFastRounds(), withSelection(2, 1, 1, "0.10"))
+	c.nextBlock(61 * 24 * time.Hour)
+	for _, op := range c.vals[:2] {
+		r := c.deliverTx(op, stakingtypes.NewMsgUndelegate(op.addr.String(), op.val.String(), scnCoin(226000)))
+		require.Zero(t, r.Code, r.Log)
+	}
+	c.runTo(28)
+	c.setWarp(2, "70")
+	c.runTo(30)
+	c.submitGenesis(0, 1, 2)
+	c.runTo(36)
+	for _, op := range c.vals[:2] {
+		r := c.deliverTx(op, &vrtypes.MsgRequestExit{Operator: op.addr.String()})
+		require.Zero(t, r.Code, r.Log)
+	}
+	c.runTo(40)
+	as := c.activeSet()
+	require.Equal(t, int64(40), as.LastRotationHeight)
+	by := c.activeByValidator(as)
+	require.Greater(t, 3*(by[0].Power+by[1].Power), as.TotalPower)
+	a, b, d := c.vals[0].val, c.vals[1].val, c.vals[2].val
+	require.True(t, c.tokens(c.ctx(), a).Add(c.tokens(c.ctx(), b)).MulRaw(2).LT(c.tokens(c.ctx(), d)))
+	require.NotNil(t, c.comet)
+	c.runTo(44)
+	require.True(t, c.exitOf(a).IsEffective())
+	require.True(t, c.exitOf(b).IsPending())
+	c.requireSelectionInvariant()
+}

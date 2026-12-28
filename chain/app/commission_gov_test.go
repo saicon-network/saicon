@@ -3,7 +3,6 @@ package app
 import (
 	"testing"
 
-	sdk "github.com/cosmos/cosmos-sdk/types"
 	govv1 "github.com/cosmos/cosmos-sdk/x/gov/types/v1"
 	"github.com/stretchr/testify/require"
 )
@@ -30,7 +29,7 @@ func TestCommissionGovMsgExecNestedFloorChange(t *testing.T) {
 	c := commissionChain(t)
 	c.fundGov()
 	for _, depth := range []int{1, 8} {
-		var bad sdk.Msg = nestExec(c.govAddr(), c.stakingFloorMsg(pct(16)), depth)
+		bad := nestExec(c.govAddr(), c.stakingFloorMsg(pct(16)), depth)
 		status, log, _ := c.runGovProposal(bad)
 		t.Logf("depth %d floor 16%%: status=%s log=%s", depth, status, log)
 		require.Equal(t, govv1.StatusFailed, status)

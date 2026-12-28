@@ -47,10 +47,14 @@ off (`epoch_length_blocks = 0`) every block is a boundary for the requests made 
 the block after the request.
 
 **3. Safety at the boundary** (tier-3 constants, not parameters). Exits are processed in order of
-request height, then operator address. One is deferred to the next boundary, with an event, when it
-would remove the last bonded validator, or when exits already applied at this boundary plus this one
-would reach a third of the bonded tokens. The first exit at a boundary always goes, so no request
-waits forever.
+request height, then operator address. Deferred requests emit an event and retry at the next boundary.
+From v0.13.0 the last bonded validator and the last bonded validator with consensus
+power cannot leave. The first exit that removes power is exempt from the share limit.
+Later powered exits wait if cumulative removals would reach one third of the consensus
+power held by still-bonded validators at the start of processing. The selection mirror
+includes the preceding rotation and excludes newly jailed validators from the total.
+A bonded validator without a seat consumes no allowance. An empty mirror falls back
+to the prior bonded-token rule.
 
 **4. Rewards stop at T0.** The epoch that closes at the boundary, the block before T0, is paid to
 the exiting validator (it was bonded and `ACTIVE` when it closed); x/rewards classifies only the
@@ -195,12 +199,8 @@ Rulings made while building it:
   again under a fresh id before releasing it in the same call. An exit applied after the restart can
   get the id of an older own entry of the same operator; the hold hook then gives the new entry a
   fresh id before holding it, since x/staking holds the first entry with an id and the exit would
-  otherwise be deferred at every boundary until the older entry matured. This covers the exit's own
-  records only, and makes no zero-height restart safe once an epoch has closed: epoch ids start
-  again at 1 while x/participation keeps the old snapshots under them, and V-7 stops the chain at
-  the first reused id with a snapshot of a validator no longer ACTIVE, an exited one included
-  ([DEVELOPMENT.md](../DEVELOPMENT.md) §1.4, *A zero-height export restarts the epoch ids*;
-  planned for S12).
+  otherwise be deferred at every boundary until the older entry matured. Since v0.13.0 the epoch counter
+  survives the restart. A pending request still waits for its recorded height to pass.
 - **The hold check (invariant V-18) reports, it does not halt.** "An exit's own stake is never released before its
   return time" is checked in every EndBlock; a break is logged and emitted as
   `validator_exit_hold_broken`. No known path breaks it (the ante and the delegation hook refuse a

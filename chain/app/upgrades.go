@@ -57,6 +57,26 @@ const UpgradeV0110 = "v0.11.0"
 //     the v0.12.0 store loader adds (storeUpgradesV0120).
 const UpgradeV0120 = "v0.12.0"
 
+// UpgradeV0130 adds an epoch counter inside the existing participation store.
+const UpgradeV0130 = "v0.13.0"
+
+func applyV0130(ctx context.Context, app *App, fromVM module.VersionMap) (module.VersionMap, error) {
+	vm, err := app.ModuleManager.RunMigrations(ctx, app.Configurator(), fromVM)
+	if err != nil {
+		return nil, err
+	}
+	c := sdk.UnwrapSDKContext(ctx)
+	if err := app.reconcileEpochHistory(c, c.BlockHeight()); err != nil {
+		return nil, err
+	}
+	s, err := app.ParticipationKeeper.EpochState.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c.Logger().Info("v0.13.0: epoch counter", "last_closed_epoch", s.LastClosedEpoch, "last_close_height", s.LastCloseHeight)
+	return vm, nil
+}
+
 // legacyAttestationDomain prefixes the fixed attestation hash every legacy
 // entity carries: the hash of a sentence nobody signed, so it names the upgrade
 // and the validator and nothing else (spec J12).
@@ -105,6 +125,11 @@ func (app *App) registerUpgrades() {
 	app.UpgradeKeeper.SetUpgradeHandler(UpgradeV0120,
 		func(ctx context.Context, _ upgradetypes.Plan, fromVM module.VersionMap) (module.VersionMap, error) {
 			return applyV0120(ctx, app, fromVM)
+		})
+
+	app.UpgradeKeeper.SetUpgradeHandler(UpgradeV0130,
+		func(ctx context.Context, _ upgradetypes.Plan, fromVM module.VersionMap) (module.VersionMap, error) {
+			return applyV0130(ctx, app, fromVM)
 		})
 
 	info, err := app.UpgradeKeeper.ReadUpgradeInfoFromDisk()

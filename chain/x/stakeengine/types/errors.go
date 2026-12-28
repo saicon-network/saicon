@@ -23,6 +23,8 @@ var (
 	ErrEntityCapReached    = errors.Register(ModuleName, 1114, "entity aggregate stake cap reached")
 	ErrEntityFrozen        = errors.Register(ModuleName, 1115, "validator takes no new stake while its entity standing is frozen")
 
+	ErrUnbondingDecrease = errors.Register(ModuleName, 1120, "unbonding_time may not decrease")
+
 	// Commission bounds (S11, v0.12.0).
 	ErrCommissionAboveCeiling      = errors.Register(ModuleName, 1116, "commission rate above the commission ceiling")
 	ErrMaxCommissionAboveCeiling   = errors.Register(ModuleName, 1117, "commission max rate above the commission ceiling")

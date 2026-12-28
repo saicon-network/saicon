@@ -11,6 +11,12 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 )
 
+// ConsensusSetReader returns power keyed by raw operator address.
+// An empty map means the mirror has not been initialized.
+type ConsensusSetReader interface {
+	ConsensusPowers(context.Context) (map[string]int64, error)
+}
+
 // StakingKeeper defines the expected interface for the Staking module.
 type StakingKeeper interface {
 	ConsensusAddressCodec() address.Codec

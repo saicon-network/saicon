@@ -102,3 +102,49 @@ func TestMigrate2to3_RefusesInvalidParams(t *testing.T) {
 	require.NoError(t, f.keeper.Params.Set(f.ctx, p))
 	require.ErrorContains(t, keeper.NewMigrator(f.keeper).Migrate2to3(sdk.UnwrapSDKContext(f.ctx)), "ep_decay")
 }
+
+func TestMigrate3to4Boundary(t *testing.T) {
+	for _, h := range []int64{299, 300, 301} {
+		f := initFixture(t)
+		p := types.DefaultParams()
+		p.EpochLengthBlocks = 100
+		require.NoError(t, f.keeper.Params.Set(f.ctx, p))
+		ctx := sdk.UnwrapSDKContext(f.ctx).WithBlockHeight(h)
+		require.NoError(t, keeper.NewMigrator(f.keeper).Migrate3to4(ctx))
+		s, err := f.keeper.EpochState.Get(ctx)
+		require.NoError(t, err)
+		require.Equal(t, (h-1)/100*100, s.LastCloseHeight)
+		next := (h + 99) / 100 * 100
+		id, err := f.keeper.AdvanceEpoch(ctx, next)
+		require.NoError(t, err)
+		require.Equal(t, uint64(next/100), id)
+	}
+}
+
+func TestEpochHistoryMaximum(t *testing.T) {
+	g := types.DefaultGenesis()
+	addr := sdk.ValAddress([]byte("12345678901234567890")).String()
+	g.Scores = []types.ParticipationScoreSnapshot{{ValidatorAddress: addr, EpochId: 7, UptimeFraction: math.LegacyOneDec(), ComputedScore: math.LegacyOneDec()}}
+	g.EmpiricalPoints = []types.EmpiricalPointsState{{ValidatorAddress: addr, LastEpochUpdate: 8, AccumulatedEp: math.OneInt()}}
+	g.Warps = []types.WarpState{{ValidatorAddress: addr, LastEpoch: 9, Value: math.LegacyOneDec()}}
+	for want := uint64(9); want >= 7; want-- {
+		f := initFixture(t)
+		require.NoError(t, f.keeper.InitGenesis(f.ctx, *g))
+		exported, err := f.keeper.ExportGenesis(f.ctx)
+		require.NoError(t, err)
+		require.Equal(t, want, exported.EpochState.LastClosedEpoch)
+		exported.EpochState.LastClosedEpoch--
+		require.Error(t, exported.Validate())
+		require.Error(t, f.keeper.InitGenesis(f.ctx, *exported))
+		require.NoError(t, f.keeper.EpochState.Remove(f.ctx))
+		require.NoError(t, keeper.NewMigrator(f.keeper).Migrate3to4(sdk.UnwrapSDKContext(f.ctx).WithBlockHeight(2)))
+		id, err := f.keeper.LastClosedEpoch(f.ctx)
+		require.NoError(t, err)
+		require.Equal(t, want, id)
+		if want == 9 {
+			g.Warps = nil
+		} else {
+			g.EmpiricalPoints = nil
+		}
+	}
+}

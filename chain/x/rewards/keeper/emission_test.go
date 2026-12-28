@@ -717,3 +717,19 @@ func TestDistributeEpochRewards_EmitsDeniedEvent(t *testing.T) {
 	require.Equal(t, "3", attrs[types.AttributeKeyEpochID])
 	require.Equal(t, "EP=0", attrs[types.AttributeKeyReason])
 }
+
+func (m mockParticipationKeeper) EpochClosedAt(ctx context.Context, h int64) (uint64, bool, error) {
+	l, err := m.EpochLengthBlocks(ctx)
+	if err != nil || l == 0 || h <= 1 {
+		return 0, false, err
+	}
+	return uint64(h) / l, uint64(h)%l == 0, nil
+}
+func (m mockParticipationKeeper) LastClosedEpoch(ctx context.Context) (uint64, error) {
+	l, err := m.EpochLengthBlocks(ctx)
+	h := sdk.UnwrapSDKContext(ctx).BlockHeight()
+	if err != nil || l == 0 || h <= 0 {
+		return 0, err
+	}
+	return uint64(h) / l, nil
+}

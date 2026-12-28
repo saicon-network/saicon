@@ -370,8 +370,8 @@ func (k Keeper) scoreValidator(
 			}
 			if found && prev.TelemetryMissing {
 				// The snapshot continues the run only if it is the validator's
-				// last close: once epoch_length_blocks grows, epoch ids are
-				// reused, and the snapshot under epochID-1 can be an old one.
+				// last close. Before v0.13.0 a length increase could reuse
+				// an id and leave an unrelated snapshot under epochID-1.
 				// LastEpochUpdate is written at every close that scores the
 				// validator, and only there.
 				ep, epFound, err := k.GetEP(ctx, valAddr)

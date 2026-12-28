@@ -199,7 +199,7 @@ func TestUpgradeV0120OnAV0111OneValidatorChain(t *testing.T) {
 	vm, err := c.app.UpgradeKeeper.GetModuleVersionMap(ctx)
 	require.NoError(t, err)
 	require.Equal(t, uint64(2), vm[vrtypes.ModuleName])
-	require.Equal(t, uint64(3), vm[participationtypes.ModuleName])
+	require.Equal(t, uint64(4), vm[participationtypes.ModuleName])
 	require.Equal(t, uint64(1), vm[selectiontypes.ModuleName])
 	for name, v := range c.app.ModuleManager.GetVersionMap() {
 		require.Equal(t, v, vm[name], "%s is at its consensus version", name)

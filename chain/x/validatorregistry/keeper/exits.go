@@ -77,9 +77,9 @@ func (k Keeper) HasExit(ctx context.Context, val sdk.ValAddress) (bool, error) {
 // with that block as the boundary.
 //
 // A due exit is one requested before the boundary block. Exits run in request
-// order. For a validator in the bonded set the safety rule applies: the last
-// bonded validator never leaves, and once one exit has gone at this boundary no
-// other may take the removed share of bonded tokens to a third or more; a
+// order. Keep the final bonded validator and the final powered validator.
+// The first exit removing power may cross one third. Each further powered
+// exit must keep the cumulative share strictly below one third. A
 // deferred exit keeps its place for the next boundary. A validator already out
 // of the set has nothing to remove and always goes. The bonded set is read here,
 // so a validator x/evidence or x/slashing jailed earlier in this BeginBlock no
@@ -108,15 +108,29 @@ func (k Keeper) ProcessExits(ctx context.Context, boundary int64) error {
 	if err != nil {
 		return err
 	}
+	var powers map[string]int64
+	if k.consensus != nil {
+		powers, err = k.consensus.ConsensusPowers(ctx)
+		if err != nil {
+			return err
+		}
+	}
 	bonded := make(map[string]math.Int, len(bondedVals))
 	total := math.ZeroInt()
 	for _, v := range bondedVals {
+		if v.IsJailed() {
+			continue
+		}
 		op, err := sdk.ValAddressFromBech32(v.GetOperator())
 		if err != nil {
 			return err
 		}
-		bonded[string(op)] = v.Tokens
-		total = total.Add(v.Tokens)
+		power := v.Tokens
+		if len(powers) > 0 {
+			power = math.NewInt(powers[string(op)])
+		}
+		bonded[string(op)] = power
+		total = total.Add(power)
 	}
 
 	removed := math.ZeroInt()
@@ -125,13 +139,13 @@ func (k Keeper) ProcessExits(ctx context.Context, boundary int64) error {
 		if p.md.Exit.RequestedHeight >= boundary {
 			continue
 		}
-		tokens, inSet := bonded[string(p.addr)]
+		power, inSet := bonded[string(p.addr)]
 		if inSet {
-			if len(bonded)-appliedBonded <= 1 {
+			if len(bonded)-appliedBonded <= 1 || (power.IsPositive() && removed.Add(power).Equal(total)) {
 				k.deferExit(sdkCtx, p.addr, types.ExitDeferredLastValidator, nil)
 				continue
 			}
-			if appliedBonded > 0 && removed.Add(tokens).MulRaw(3).GTE(total) {
+			if power.IsPositive() && removed.IsPositive() && removed.Add(power).MulRaw(3).GTE(total) {
 				k.deferExit(sdkCtx, p.addr, types.ExitDeferredPowerLimit, nil)
 				continue
 			}
@@ -141,7 +155,7 @@ func (k Keeper) ProcessExits(ctx context.Context, boundary int64) error {
 			continue
 		}
 		if inSet {
-			removed = removed.Add(tokens)
+			removed = removed.Add(power)
 			appliedBonded++
 		}
 	}

@@ -256,7 +256,7 @@ func TestS11RotationWritesVotingPowerIntoConsensus(t *testing.T) {
 	require.Equal(t, total, as.TotalPower)
 
 	// The chain goes on; VP follows WARP at each epoch close.
-	res = c.runTo(45)
+	c.runTo(45)
 	ctx = c.ctx()
 	as = c.activeSet()
 	for i, e := range c.activeByValidator(as) {
@@ -723,7 +723,7 @@ func TestS11UpgradeOnAOneValidatorChain(t *testing.T) {
 
 	c.runTo(30)
 	c.submitGenesis(0)
-	res = c.runTo(40)
+	c.runTo(40)
 	rec := c.rotationOf(2)
 	require.Equal(t, selectiontypes.RotationOutcome_ROTATION_OUTCOME_APPLIED, rec.Outcome, rec.Reason)
 	// D has no entity yet, so it is not in the pool: it is a leaver, and at

@@ -19,12 +19,10 @@
 
 > **Which release a network runs decides which rules apply.** Read it first:
 > `curl -s https://api.saicon.world/cosmos/base/tendermint/v1beta1/node_info | jq -r .application_version.version`.
-> The DevNet runs **v0.11.0** under Cosmovisor, taken by a governance upgrade at height 630,000 on
-> 28 November 2026 (v0.10.0 came the same way, at height 262,701). Every rule of §5 applies: the
-> 2,000 SCN entry floor, the stake caps, the 60-day lock-up (longer on request), at most three
-> validators per delegator, a 100 SCN minimum delegation, and activation only once the validator's
-> entity is attested (§0). Join with the node image for that release,
-> `ghcr.io/saicon-network/saicon:v0.11.1` (the state machine of v0.11.0; [RUN_A_NODE.md step 1](RUN_A_NODE.md#1-pull-the-image-of-the-release-the-network-runs)).
+> The DevNet has run **v0.13.0** under Cosmovisor since 29 December 2026.
+> New validators can choose a voluntary lock. Existing locks keep their expiry.
+> Join with the matching node image,
+> `ghcr.io/saicon-network/saicon:v0.13.0` ([RUN_A_NODE.md step 1](RUN_A_NODE.md#1-pull-the-image-of-the-release-the-network-runs)).
 
 ---
 
@@ -80,14 +78,14 @@ with it is a different chain and stops at once with *"validator set is empty aft
 
 **Join from a snapshot, not from block 1.** A node that starts from genesis would have to replay
 every block with the release that produced it (v0.9.x up to height 262,700, v0.10.x up to 629,999,
-v0.11.0 from 630,000), and no DevNet peer can hand it those blocks: the DevNet's node keeps only the
+v0.11.0 from 630,000, v0.12.0 from 942,000, then v0.13.0 from 1,165,750), and no DevNet peer can hand it those blocks: the DevNet's node keeps only the
 last 302,400 blocks, the evidence window of the validator profile. A new node therefore restores a
 recent state-sync snapshot, which every DevNet node offers each 1,000 blocks, and follows the chain
 from there. CometBFT checks the snapshot against a block hash you take from the network (the *trust
 height* and *trust hash* below), so a peer cannot hand you a forged state.
 
 **The node must run the release the network runs now.** It restores the state and then executes
-the next block with its own binary, so an older binary cannot follow the chain; v0.11.0 today.
+the next block with its own binary, so an older binary cannot follow the chain; v0.13.0 today.
 For the same reason `saicond genesis validate-genesis` refuses the published genesis, which predates
 parameters added since: on v0.11.0 it stops at an error about a missing section or parameter, and
 which one it names first varies from run to run. The checksum is the check that matters, and the
@@ -98,7 +96,8 @@ node starts from it.
 The commands are [RUN_A_NODE.md steps 1 to 6](RUN_A_NODE.md#join-the-devnet), and they are not
 repeated here so the two cannot drift. What they rely on:
 
-- **The image** is `ghcr.io/saicon-network/saicon:<release>`, built for `linux/amd64`. It runs as
+- **The image** is `ghcr.io/saicon-network/saicon:<release>`, published from v0.13.0 for both
+  `linux/amd64` and `linux/arm64`. Earlier images support only `linux/amd64`. The container runs as
   user `saicon` with its home at `/home/saicon/.saicon`, and has `jq` and `wget` but **not `curl`**,
   so every step that reads the network runs inside it.
 - **Step 3** writes the genesis (checked against its SHA-256), `persistent_peers` from `chain.json`,
@@ -135,12 +134,12 @@ On Linux, amd64 or arm64. On macOS the `sed -i` commands need `sed -i ''` and `s
 `shasum -a 256 -c`.
 
 ```bash
-V=v0.11.0; ARCH=amd64                                   # or arm64
+V=v0.13.0; ARCH=amd64                                   # or arm64
 REL=https://github.com/saicon-network/saicon/releases/download/$V
 curl -sLO $REL/saicond_${V}_linux_$ARCH && curl -sLO $REL/SHA256SUMS
-sha256sum -c --ignore-missing SHA256SUMS                # saicond_v0.11.0_linux_amd64: OK
+sha256sum -c --ignore-missing SHA256SUMS                # saicond_v0.13.0_linux_amd64: OK
 chmod 755 saicond_${V}_linux_$ARCH && sudo mv saicond_${V}_linux_$ARCH /usr/local/bin/saicond
-saicond version                                         # v0.11.0
+saicond version                                         # v0.13.0
 
 RPC=https://rpc.saicon.world
 NET=https://raw.githubusercontent.com/saicon-network/saicon/main/chain/networks/saicon-devnet-1
@@ -292,13 +291,12 @@ Transaction fees are allocated separately by the actual power in each commit.
 | Minimum delegation *(v0.9.0)* | 100 SCN per delegation | `delegation below the minimum` (code 1113) |
 | Commission *(v0.12.0)* | your rate lies between the floor, **5%** (`min_commission_rate`), and the ceiling, **20%** (`max_commission_rate`), both set by governance; `commission-max-rate` is at most the ceiling too. `saicond q stakeengine commission-bounds` shows both | `cannot set validator commission to less than minimum rate of 0.050000000000000000` (x/staking; on `edit-validator`, `commission rate cannot be less than the min commission rate`); `commission rate 0.250000000000000000 is above the commission ceiling 0.200000000000000000` (code 1116); `commission max rate 0.250000000000000000 is above the commission ceiling 0.200000000000000000` (code 1117) |
 
-A version in brackets is the release that brought the rule. The DevNet runs v0.11.x: every rule in
-the table is in force there except the v0.12.0 rows, which replace the plain Lock-up and Leaving rows
-and add the commission bounds when the network takes the `v0.12.0` upgrade; until then the DevNet
-runs with a 0% commission floor and no ceiling. At the upgrade a validator outside the bounds is
-moved inside them (its rate into the range, its max rate down to the ceiling), and a later
+A version in brackets is the release that brought the rule. The DevNet runs v0.13.0: every rule in
+the table is in force there, with the v0.12.0 rows in place of the plain Lock-up and Leaving rows.
+From v0.13.0 further exits at one boundary are limited by consensus power, and the final powered
+seat stays in place. The v0.12.0 upgrade moved every validator outside the commission bounds inside them (its rate into the range, its max rate down to the ceiling), and a later
 governance change that narrows them does the same. A validator can never change its own max rate
-(x/staking allows no edit of it), so a max rate lowered by the upgrade or by a later cut of the
+(x/staking allows no edit of it), so a max rate lowered by that upgrade or by a later cut of the
 ceiling stays lowered even if the ceiling is raised again; a floor raise can move a max rate up to
 the new rate, and a max change rate shrinks when it exceeded the new max rate. Codes 1101–1104 (the
 caps and the floor) and 1112–1117 come from `x/stakeengine`; the lock-up's 1104 and 1106, and the
@@ -614,7 +612,7 @@ docker compose -f chain/docker-compose.testnet.yml -f chain/docker-compose.testn
 | `set min gas price in app.toml or flag or env variable` | start with `--minimum-gas-prices 0nscn` |
 | `BeginBlocker failed error="validator does not exist"`, then `CONSENSUS FAILURE!!!`, on the first block after a state-sync restore *(on the v0.11.0 image, or the binary)* | the restored node's fast-node index lacks the staking module's entries (`saicond q staking params` shows `unbonding_time: 0s`), while the state and its app hash are correct. Set `iavl-disable-fastnode = true` in `app.toml` and start the node again: it executes the block and goes on ([RUN_A_NODE.md, common issues](RUN_A_NODE.md#common-issues), for Docker). The v0.11.1 image sets it itself when state sync is on. Seen on two of three restores of the DevNet's 634,000 snapshot on 28 November 2026 (UTC); the v0.12.0 candidate uses cosmos/iavl v1.2.8 for new restores |
 | `sh: curl: not found` inside the container | the image has no `curl`; use `saicond status`, or `wget -qO-` |
-| `no matching manifest for linux/arm64/v8` on `docker pull` | the image is built for `linux/amd64`: `export DOCKER_DEFAULT_PLATFORM=linux/amd64` to run it under emulation, or use the `linux_arm64` release binary (§2) |
+| `no matching manifest for linux/arm64/v8` on `docker pull` | On ARM64 with images through v0.12.0, run `export DOCKER_DEFAULT_PLATFORM=linux/amd64` to run it under emulation, or use the `linux_arm64` release binary (§2) |
 | `UPGRADE "<name>" NEEDED` and the node stops | a node started without Cosmovisor (`saicond start`, or the image without its entrypoint) reached an upgrade height: start it again on the release the upgrade names, or run it under Cosmovisor (§2) |
 | `n_peers = 0`, never syncs | wrong peer address — re-read the peer from `chain.json` (§1); outbound 26656 blocked; clock skew |
 | `catching_up` stays `true` | not actually peered, or the peer itself is stuck |
@@ -634,10 +632,11 @@ docker compose -f chain/docker-compose.testnet.yml -f chain/docker-compose.testn
 ```bash
 docker compose -f chain/docker-compose.yml build                        # builds saicond:dev
 bash chain/scripts/rehearse-join.sh                                     # ~2 minutes
-IMAGE=ghcr.io/saicon-network/saicon:v0.11.1 bash chain/scripts/rehearse-join.sh   # the release image
+IMAGE=ghcr.io/saicon-network/saicon:v0.13.0 bash chain/scripts/rehearse-join.sh   # the release image
 ```
 
-On an ARM64 machine, `export DOCKER_DEFAULT_PLATFORM=linux/amd64` before the release-image run.
+The image runs natively on amd64 and arm64. Run `unset DOCKER_DEFAULT_PLATFORM` if you forced
+emulation for an earlier release.
 
 It starts node A as the DevNet's genesis node, then has B and C each join from an empty node:
 genesis from A's RPC, a peer, sync, a key, tokens from someone who has them (B is funded by A, C by

@@ -40,7 +40,7 @@ var (
 // parameters, and the result validates in full.
 func TestParticipationMigration1to2IsRegistered(t *testing.T) {
 	c := newTestChain(t)
-	require.Equal(t, uint64(3), c.app.ModuleManager.GetVersionMap()[participationtypes.ModuleName])
+	require.Equal(t, uint64(4), c.app.ModuleManager.GetVersionMap()[participationtypes.ModuleName])
 
 	ctx := c.ctx()
 	epDecay := math.LegacyMustNewDecFromStr("0.02")
@@ -61,7 +61,7 @@ func TestParticipationMigration1to2IsRegistered(t *testing.T) {
 	vm[participationtypes.ModuleName] = 1
 	after, err := c.app.ModuleManager.RunMigrations(ctx, c.app.Configurator(), vm)
 	require.NoError(t, err)
-	require.Equal(t, uint64(3), after[participationtypes.ModuleName])
+	require.Equal(t, uint64(4), after[participationtypes.ModuleName])
 
 	got, err := c.app.ParticipationKeeper.Params.Get(ctx)
 	require.NoError(t, err)

@@ -155,16 +155,13 @@ func (k Keeper) RecomputeCaps(ctx context.Context, epoch uint64, first bool) (ty
 }
 
 // MaybeRecomputeCaps runs RecomputeCaps on x/participation's epoch boundary —
-// h % epochLen == 0 and h > 1, epoch h/epochLen — and does nothing otherwise.
+// using the recorded close even after a governance change.
 func (k Keeper) MaybeRecomputeCaps(ctx context.Context, height int64) error {
-	epochLen, err := k.participationKeeper.EpochLengthBlocks(ctx)
-	if err != nil {
+	epoch, closed, err := k.participationKeeper.EpochClosedAt(ctx, height)
+	if err != nil || !closed {
 		return err
 	}
-	if epochLen == 0 || height <= 1 || height%int64(epochLen) != 0 {
-		return nil
-	}
-	_, err = k.RecomputeCaps(ctx, uint64(height)/epochLen, false)
+	_, err = k.RecomputeCaps(ctx, epoch, false)
 	return err
 }
 

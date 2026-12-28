@@ -1,6 +1,7 @@
 package keeper
 
 import (
+	"context"
 	"fmt"
 
 	"cosmossdk.io/collections"
@@ -21,8 +22,9 @@ type Keeper struct {
 	// Typically, this should be the x/gov module account.
 	authority []byte
 
-	Schema collections.Schema
-	Params collections.Item[types.Params]
+	EpochState collections.Item[types.EpochState]
+	Schema     collections.Schema
+	Params     collections.Item[types.Params]
 
 	// ParticipationScore stores the per-epoch participation snapshot per
 	// validator, keyed by (epoch_id, operator address bytes).
@@ -73,10 +75,21 @@ type Keeper struct {
 	// (SetGovKeeper): x/gov executes through the S11 commission guard, which
 	// holds x/stakeengine's keeper, which holds this one, so x/gov cannot be
 	// an input of this keeper's provider without a cycle.
-	gov *govRef
+	gov     *govRef
+	cadence *roundCadence
 	// consensusSet is x/selection's ledger; nil counts every bonded validator
 	// as in the consensus set.
 	consensusSet types.ConsensusSetReader
+}
+
+// Randomness reads participation, so bind this reverse read after
+// construction, once for every copy of the keeper.
+type roundCadence struct {
+	read func(context.Context) (uint32, uint64, error)
+}
+
+func (k Keeper) SetRoundCadence(read func(context.Context) (uint32, uint64, error)) {
+	k.cadence.read = read
 }
 
 // govRef is the late-bound x/gov view, shared by every copy of the keeper.
@@ -126,7 +139,9 @@ func NewKeeper(
 
 		validatorregistryKeeper: validatorregistryKeeper,
 		stakingKeeper:           stakingKeeper,
+		cadence:                 &roundCadence{},
 		gov:                     &govRef{view: govKeeper},
+		EpochState:              collections.NewItem(sb, types.EpochStateKey, "epoch_state", codec.CollValue[types.EpochState](cdc)),
 		Params:                  collections.NewItem(sb, types.ParamsKey, "params", codec.CollValue[types.Params](cdc)),
 		ParticipationScore: collections.NewMap(
 			sb,

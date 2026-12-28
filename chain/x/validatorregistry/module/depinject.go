@@ -37,6 +37,7 @@ type ModuleInputs struct {
 	AuthKeeper    types.AuthKeeper
 	BankKeeper    types.BankKeeper
 	StakingKeeper types.StakingKeeper
+	ConsensusSet  types.ConsensusSetReader
 }
 
 type ModuleOutputs struct {
@@ -60,7 +61,7 @@ func ProvideModule(in ModuleInputs) ModuleOutputs {
 		authority,
 		in.BankKeeper,
 		in.StakingKeeper,
-	)
+	).WithConsensusSet(in.ConsensusSet)
 	m := NewAppModule(in.Cdc, k, in.AuthKeeper, in.BankKeeper)
 
 	return ModuleOutputs{

@@ -64,6 +64,8 @@ type ParticipationKeeper interface {
 	// x/rewards reads it so its EndBlock fires on the SAME epoch boundary as
 	// participation's, avoiding drift from a duplicated param (WI-016).
 	EpochLengthBlocks(ctx context.Context) (uint64, error)
+	EpochClosedAt(ctx context.Context, height int64) (uint64, bool, error)
+	LastClosedEpoch(ctx context.Context) (uint64, error)
 	// GetWarp and WarpParams feed the voting-power preview (ADR-0008 §1,
 	// S10 R10). Nothing in emission reads them.
 	GetWarp(ctx context.Context, addr sdk.ValAddress) (participationtypes.WarpState, bool, error)

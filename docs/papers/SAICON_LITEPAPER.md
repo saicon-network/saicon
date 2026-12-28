@@ -83,12 +83,9 @@ it was shown to invite paying for the certificate instead of the energy.
 |---|---|
 | Supply ceiling | **21,000,000 SCN** — a constant in the code, checked before every mint |
 | Who can mint | exactly one module; the standard inflation module is not in the application |
-| Emission | a security budget: 15% of bonded stake per year, bounded to 0.5–0.75% of supply — about 238 SCN per day at the current network snapshot |
+| Emission | a security budget: about 2.14% of bonded stake per year, bounded to about 0.071–0.107% of supply — about 34 SCN per day on the reference economic snapshot |
 | Transaction fees | distributed separately each block and offset issuance. Minting stops when fees and carry cover the epoch target |
 | Precision | 8 decimals; base unit `nscn` |
-
-The project's community holds an earlier token on the Base network today. After MainNet its
-balances convert into SCN stake, under a rule published before genesis.
 
 ## Security
 
@@ -108,8 +105,8 @@ balances convert into SCN stake, under a rule published before genesis.
 delegation routing, the entity registry, the participation gate, the single mint path, supply
 ceiling, security budget and runtime checks. An explorer, scoreboard and API expose the data.
 
-**S11 in progress (v0.12.0).** The release adds three-signal scoring, seat selection by reputation
-and lottery, commission bounds and exit at epoch boundaries.
+**Live since v0.12.0:** three-signal scoring, seat selection by reputation and verifiable lottery,
+commission bounds, exit at epoch boundaries and the 50-day return of an operator's own stake.
 
 **Next:** a public testnet, a consensus benchmark and an external audit. Real payouts follow the
 audit, not precede it.

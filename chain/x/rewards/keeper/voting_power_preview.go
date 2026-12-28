@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"sort"
 
+	"cosmossdk.io/collections"
 	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
@@ -82,15 +83,18 @@ type previewRow struct {
 // untouched.
 func (k Keeper) VotingPowerPreview(ctx context.Context) (*types.QueryVotingPowerPreviewResponse, error) {
 	height := sdk.UnwrapSDKContext(ctx).BlockHeight()
-	epochLen, err := k.participationKeeper.EpochLengthBlocks(ctx)
+	epoch, err := k.participationKeeper.LastClosedEpoch(ctx)
+	// Only historical queries can predate the counter migration.
+	if errors.Is(err, collections.ErrNotFound) {
+		var length uint64
+		length, err = k.participationKeeper.EpochLengthBlocks(ctx)
+		if length > 0 && height > 0 {
+			epoch = uint64(height) / length
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
-	var epoch uint64
-	if epochLen > 0 && height > 0 {
-		epoch = uint64(height) / epochLen
-	}
-
 	wp, err := k.participationKeeper.WarpParams(ctx)
 	if err != nil {
 		return nil, err

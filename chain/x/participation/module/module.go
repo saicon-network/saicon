@@ -87,6 +87,9 @@ func (am AppModule) RegisterServices(registrar grpc.ServiceRegistrar) error {
 		if err := cfg.RegisterMigration(types.ModuleName, 2, keeper.NewMigrator(am.keeper).Migrate2to3); err != nil {
 			return err
 		}
+		if err := cfg.RegisterMigration(types.ModuleName, 3, keeper.NewMigrator(am.keeper).Migrate3to4); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -142,7 +145,8 @@ func (am AppModule) ExportGenesis(ctx sdk.Context, _ codec.JSONCodec) json.RawMe
 //     defaults; it writes no WARP rows (ruling R9).
 //   - 3: S11, Participation Score v2. Migrate2to3 gives the three PS v2
 //     parameters their defaults; the new collections start empty.
-func (AppModule) ConsensusVersion() uint64 { return 3 }
+//   - 4: S12, persistent epoch sequence.
+func (AppModule) ConsensusVersion() uint64 { return 4 }
 
 // BeginBlock tallies the previous block's precommit votes into per-validator
 // epoch counters by forwarding them to keeper.RecordEpochVotes, which also adds
@@ -208,7 +212,11 @@ func (am AppModule) EndBlock(ctx context.Context) error {
 		return nil
 	}
 
-	epochID := uint64(h) / p.EpochLengthBlocks
+	epochID, err := am.keeper.AdvanceEpoch(ctx, h)
+	if err != nil {
+		sdkCtx.Logger().Error("participation: failed to advance epoch", "height", h, "err", err)
+		return nil
+	}
 	if err := am.keeper.ComputeEpoch(ctx, epochID); err != nil {
 		sdkCtx.Logger().Error("participation: ComputeEpoch failed (swallowed to avoid halt)",
 			"height", h, "epoch_id", epochID, "err", err)

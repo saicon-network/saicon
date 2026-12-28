@@ -335,3 +335,12 @@ func initFixture(t *testing.T) *fixture {
 		window:        windowK,
 	}
 }
+
+func (m *mockParticipationKeeper) LastClosedEpoch(ctx context.Context) (uint64, error) {
+	l, err := m.EpochLengthBlocks(ctx)
+	h := sdk.UnwrapSDKContext(ctx).BlockHeight()
+	if err != nil || l == 0 || h <= 0 {
+		return 0, err
+	}
+	return uint64(h-1) / l, nil
+}

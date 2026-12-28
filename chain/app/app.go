@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"io"
 	"reflect"
 
@@ -244,6 +245,7 @@ func New(
 	// v0.12.0: misbehaviour against a validator x/staking no longer holds is
 	// dropped before x/evidence's BeginBlock, which would fail the block on it.
 	wrapEvidenceBeginBlock(app.ModuleManager, app.StakingKeeper)
+	app.wrapCommitReaders()
 
 	// V-3, S6 and S11: install the ante handler. Runs the standard SDK ante
 	// chain, then the OwnStakeDecorator (a validator cannot withdraw locked own
@@ -290,9 +292,20 @@ func New(
 		if err := app.UpgradeKeeper.SetModuleVersionMap(ctx, app.ModuleManager.GetVersionMap()); err != nil {
 			return nil, err
 		}
-		return app.InitChainer(ctx, req)
+		res, err := app.InitChainer(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		if err := app.reconcileEpochHistory(ctx, req.InitialHeight); err != nil {
+			return nil, err
+		}
+		return res, nil
 	})
 
+	app.ParticipationKeeper.SetRoundCadence(func(ctx context.Context) (uint32, uint64, error) {
+		p, err := app.RandomnessKeeper.Params.Get(ctx)
+		return p.RotationEpochs, p.WindowBlocks, err
+	})
 	app.registerUpgrades()
 
 	if err := app.Load(loadLatest); err != nil {

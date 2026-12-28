@@ -42,7 +42,7 @@ func preS10Participation(t *testing.T, c *testChain) {
 func TestUpgradeV0110RunsTheS10Migrations(t *testing.T) {
 	c := newTestChain(t)
 	require.True(t, c.app.UpgradeKeeper.HasHandler(UpgradeV0110))
-	require.Equal(t, uint64(3), c.app.ModuleManager.GetVersionMap()[participationtypes.ModuleName])
+	require.Equal(t, uint64(4), c.app.ModuleManager.GetVersionMap()[participationtypes.ModuleName])
 
 	preS10Participation(t, c)
 	ctx := c.ctx()
@@ -59,7 +59,7 @@ func TestUpgradeV0110RunsTheS10Migrations(t *testing.T) {
 	require.Error(t, err, "the plan must be cleared once applied")
 	vm, err := c.app.UpgradeKeeper.GetModuleVersionMap(ctx)
 	require.NoError(t, err)
-	require.Equal(t, uint64(3), vm[participationtypes.ModuleName])
+	require.Equal(t, uint64(4), vm[participationtypes.ModuleName])
 
 	p, err := c.app.ParticipationKeeper.Params.Get(ctx)
 	require.NoError(t, err)

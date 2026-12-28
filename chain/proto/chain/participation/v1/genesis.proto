@@ -100,4 +100,12 @@ message GenesisState {
     (gogoproto.nullable) = false,
     (amino.dont_omitempty) = true
   ];
+
+  // Absent in legacy exports. Import derives the counter from stored history.
+  EpochState epoch_state = 12;
+}
+
+message EpochState {
+  uint64 last_closed_epoch = 1;
+  int64 last_close_height = 2;
 }

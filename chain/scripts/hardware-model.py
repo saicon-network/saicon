@@ -87,7 +87,7 @@ TX_INDEXER_ON = True                       # [C] indexer = "kv"
 # The validator default keeps blocks only to the evidence window; archive keeps
 # everything. Before 2026-08-04 the shipped config had min-retain-blocks = 0 with
 # state pruned after 21 days — archive cost, pruned-node query range.
-MIN_RETAIN_BLOCKS_VALIDATOR = 362_880      # [C] = the evidence window
+MIN_RETAIN_BLOCKS_VALIDATOR = 302_400      # [C] = the evidence window
 MIN_RETAIN_BLOCKS_ARCHIVE = 0              # [C] 0 = never pruned
 PRUNING_KEEP_RECENT = 100_000              # [C] validator profile, state versions
 SNAPSHOT_INTERVAL = 1000                   # [C] state-sync snapshots, both profiles

@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"cosmossdk.io/collections"
+	errorsmod "cosmossdk.io/errors"
 	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
@@ -50,12 +51,24 @@ func (k Keeper) CommissionBounds(ctx context.Context) (floor, ceiling math.Legac
 // CheckCommissionMsg applies the commission bounds to the three messages that
 // can move them: MsgCreateValidator (its rate and its max rate against the
 // ceiling), MsgEditValidator (a new rate against the ceiling) and x/staking's
-// MsgUpdateParams (the floor against its limit and the ceiling). Every other
+// MsgUpdateParams (the floor against its limit and the ceiling, and from
+// v0.13.0 the withdrawal period against its current value). Every other
 // message passes without a state read. The floor on a validator's rate is
 // x/staking's own check and is not repeated here. The ante handler calls it for
 // a transaction's messages, authz unwrapped, and the router guard for the
 // messages x/gov, x/group, x/authz and an ICA host execute.
 func (k Keeper) CheckCommissionMsg(ctx context.Context, msg sdk.Msg) error {
+	// This guard depends on staking alone and must run before the
+	// commission bootstrap exception, including during nested execution.
+	if update, ok := msg.(*stakingtypes.MsgUpdateParams); ok {
+		old, err := k.stakingKeeper.UnbondingTime(ctx)
+		if err != nil {
+			return err
+		}
+		if next := update.Params.UnbondingTime; next < old {
+			return errorsmod.Wrapf(types.ErrUnbondingDecrease, "current %s, proposed %s", old, next)
+		}
+	}
 	switch msg.(type) {
 	case *stakingtypes.MsgCreateValidator, *stakingtypes.MsgEditValidator, *stakingtypes.MsgUpdateParams:
 		// Silent before this module's params exist, like the validator-created

@@ -653,7 +653,7 @@ func TestEveryMessageExecutorUsesTheCommissionRouter(t *testing.T) {
 	field := func(v any, names ...string) reflect.Value {
 		r := reflect.ValueOf(v)
 		for _, n := range names {
-			if r.Kind() == reflect.Ptr || r.Kind() == reflect.Interface {
+			if r.Kind() == reflect.Pointer || r.Kind() == reflect.Interface {
 				r = r.Elem()
 			}
 			r = r.FieldByName(n)

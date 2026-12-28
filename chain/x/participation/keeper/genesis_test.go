@@ -269,3 +269,10 @@ func TestGenesisRoundTripCarriesPSv2(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, got, again)
 }
+
+func TestRejectFutureClose(t *testing.T) {
+	f := initFixture(t)
+	g := types.DefaultGenesis()
+	g.EpochState = &types.EpochState{LastClosedEpoch: 5, LastCloseHeight: 25}
+	require.Error(t, f.keeper.InitGenesis(f.ctx, *g))
+}

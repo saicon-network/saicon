@@ -67,12 +67,12 @@ type SlashingKeeper interface {
 type ParticipationKeeper interface {
 	// ZeroReputation zeroes WARP and the participation snapshot of the given
 	// epoch, if there is one. It never touches EP. The caller passes the
-	// in-flight epoch, ceil(height / EpochLengthBlocks), so a closed epoch is
+	// in-flight epoch, LastClosedEpoch + 1, so a closed epoch is
 	// never rewritten.
 	ZeroReputation(ctx context.Context, addr sdk.ValAddress, epoch uint64) error
-	// EpochLengthBlocks lets compliance work out which epoch is in flight, from
-	// participation's own param rather than a second copy.
+	// EpochLengthBlocks identifies legacy chains with epochs disabled.
 	EpochLengthBlocks(ctx context.Context) (uint64, error)
+	LastClosedEpoch(ctx context.Context) (uint64, error)
 }
 
 // EvidenceReader reads x/evidence's store of accepted equivocations. A hash is

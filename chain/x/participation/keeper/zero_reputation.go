@@ -56,7 +56,7 @@ import (
 // If the in-flight snapshot carries a warp, that is zeroed with the score. A
 // snapshot written before the engine existed carries none, and none is
 // invented for it. The epoch is the caller's to name: x/compliance passes the
-// in-flight one, ceil(height / L), whose snapshot is written only at the end
+// in-flight one, LastClosedEpoch + 1, whose snapshot is written only at the end
 // of its closing block, after any sanction in it. So in practice a sanction
 // finds no snapshot and only WARP changes.
 //

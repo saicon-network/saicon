@@ -39,6 +39,7 @@ type StakingKeeper interface {
 		validator stakingtypes.Validator, subtractAccount bool) (math.LegacyDec, error)
 	// The commission bounds (S11): the floor is x/staking's own parameter, and a
 	// clamp rewrites a validator's commission in place.
+	UnbondingTime(ctx context.Context) (time.Duration, error)
 	MinCommissionRate(ctx context.Context) (math.LegacyDec, error)
 	GetAllValidators(ctx context.Context) ([]stakingtypes.Validator, error)
 	SetValidator(ctx context.Context, validator stakingtypes.Validator) error
@@ -46,6 +47,7 @@ type StakingKeeper interface {
 
 type ParticipationKeeper interface {
 	EpochLengthBlocks(ctx context.Context) (uint64, error)
+	EpochClosedAt(ctx context.Context, height int64) (uint64, bool, error)
 	GetSnapshot(ctx context.Context, epoch uint64, addr sdk.ValAddress) (participationtypes.ParticipationScoreSnapshot, bool, error)
 	GetEP(ctx context.Context, addr sdk.ValAddress) (participationtypes.EmpiricalPointsState, bool, error)
 }

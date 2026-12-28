@@ -666,7 +666,9 @@ func applyChangeCap(in CapInput, keepMore bool) (CapResult, error) {
 			try = append(try[:i:i], try[i+1:]...)
 		}
 		try = append(try, seat{Target{Profile: leaverProfiles[string(l.Operator)], Kind: SeatKind_SEAT_KIND_HELD_OVER}, next})
-		p, inS, outS, err := shares(try)
+		// inShare is not read after step 1: the result's shares are
+		// recomputed from the final set below.
+		p, _, outS, err := shares(try)
 		if err != nil {
 			return CapResult{}, err
 		}
@@ -674,7 +676,7 @@ func applyChangeCap(in CapInput, keepMore bool) (CapResult, error) {
 			continue
 		}
 		deferred = append(deferred, gave...)
-		set, powers, inShare, outShare = try, p, inS, outS
+		set, powers, outShare = try, p, outS
 		next++
 		heldOver = append(heldOver, l.Operator)
 	}
@@ -687,8 +689,11 @@ func applyChangeCap(in CapInput, keepMore bool) (CapResult, error) {
 			still = append(still, d)
 			continue
 		}
+		// The out share is not checked here: with every seat of try above
+		// power 0, adding a seat leaves no current validator out, so it
+		// cannot rise. Step 4 reads powers; the shares are recomputed below.
 		try := append(append([]seat(nil), set...), d)
-		p, inS, outS, err := shares(try)
+		p, inS, _, err := shares(try)
 		if err != nil {
 			return CapResult{}, err
 		}
@@ -696,7 +701,7 @@ func applyChangeCap(in CapInput, keepMore bool) (CapResult, error) {
 			still = append(still, d)
 			continue
 		}
-		set, powers, inShare, outShare = try, p, inS, outS
+		set, powers = try, p
 	}
 
 	// 4. The one exempt entrant, when nothing could enter under the cap. The
@@ -722,15 +727,17 @@ func applyChangeCap(in CapInput, keepMore bool) (CapResult, error) {
 			if !entering(d) {
 				continue
 			}
+			// Exempt from the cap by design; the powers and shares of the
+			// final set are recomputed below.
 			try := append(append([]seat(nil), set...), d)
-			p, inS, outS, err := shares(try)
+			p, _, _, err := shares(try)
 			if err != nil {
 				return CapResult{}, err
 			}
 			if !positive(p) {
 				continue
 			}
-			set, powers, inShare, outShare = try, p, inS, outS
+			set = try
 			exempt = d.Profile.Operator
 			still = append(still[:i:i], still[i+1:]...)
 			break

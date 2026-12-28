@@ -6,21 +6,22 @@ and is one more peer for the network. The same node can later become a validator
 standard Cosmos SDK chain, so Keplr and the usual tools work with it. This page explains nothing it
 does not need to; [RUN_A_NODE.md](RUN_A_NODE.md) explains each step.
 
-Use the v0.11.1 image below while DevNet runs v0.11.0. If block 1 reports a version mismatch,
-[check the running release](RUN_A_NODE.md#1-pull-the-image-of-the-release-the-network-runs).
-Once DevNet runs v0.12.0, use that tag in both `IMG` assignments for a new node.
+The DevNet runs v0.13.0. To update a node that already runs v0.12.0, follow
+[Take the v0.13.0 upgrade](RUN_A_NODE.md#take-the-v0130-upgrade).
+Keep both `IMG` assignments on the same release.
 
 ## What you need
 
-- A Linux x86-64 server with [Docker](https://docs.docker.com/engine/install/). Nothing else: every
+- A Linux server (x86-64 or ARM64) with [Docker](https://docs.docker.com/engine/install/). Nothing else: every
   other tool runs inside the node's image.
 - Port `26656` open (the port nodes talk to each other on).
 - 2 CPU cores, 4 GB of RAM and 20 GB of SSD: the DevNet column of
   [node-requirements.md](node-requirements.md).
 - The server's clock kept right by NTP, as most servers already do. With a wrong clock the node
   finds no peers.
-- On an ARM64 machine or a Mac, run `export DOCKER_DEFAULT_PLATFORM=linux/amd64` first. Docker then
-  emulates x86-64: slower, and fine for trying it out.
+- From v0.13.0 Docker selects a native image for `linux/amd64` or `linux/arm64`. On ARM64
+  (including Apple silicon) with images through v0.12.0, run `export DOCKER_DEFAULT_PLATFORM=linux/amd64`
+  first for emulation. Run `unset DOCKER_DEFAULT_PLATFORM` when switching to a native image.
 - Paste into `bash`. On a Mac, type `bash` first: the default shell there reads the comments as
   commands.
 
@@ -34,7 +35,7 @@ to, and a recent copy of the chain to start from, so the node does not replay th
 Change `MONIKER` to your node's public name.
 
 ```bash
-IMG=ghcr.io/saicon-network/saicon:v0.11.1   # the node's software
+IMG=ghcr.io/saicon-network/saicon:v0.13.0   # the node's software
 NAME=saicon-mynode                          # your container and its data volume
 H=/home/saicon/.saicon                      # the node's folder inside the container
 MONIKER=my-node                             # change me: your node's public name, any letters, no " or \
@@ -141,7 +142,7 @@ also compare with the explorer: <https://explorer.saicon.world/saicon>.
 A new terminal forgets the names. Set them again first, with the values you used:
 
 ```bash
-IMG=ghcr.io/saicon-network/saicon:v0.11.1; NAME=saicon-mynode; H=/home/saicon/.saicon
+IMG=ghcr.io/saicon-network/saicon:v0.13.0; NAME=saicon-mynode; H=/home/saicon/.saicon
 docker ps -a --format '{{.Names}} {{.Status}}' | grep "^$NAME "   # your node, "Up ..."
 ```
 

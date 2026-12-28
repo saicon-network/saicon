@@ -132,7 +132,7 @@ func TestUpgradeV0120PS_OnV0111State(t *testing.T) {
 	require.NoError(t, err)
 	after, err := c.app.ModuleManager.RunMigrations(ctx, c.app.Configurator(), vm)
 	require.NoError(t, err)
-	require.Equal(t, uint64(3), after[participationtypes.ModuleName])
+	require.Equal(t, uint64(4), after[participationtypes.ModuleName])
 	p2, err := c.app.ParticipationKeeper.Params.Get(ctx)
 	require.NoError(t, err)
 	require.True(t, p.Equal(p2), "the migration writes the same values")
@@ -170,7 +170,7 @@ func TestUpgradeV0120PS_OnByteExactV0111Params(t *testing.T) {
 			migrate := func() {
 				after, err := c.app.ModuleManager.RunMigrations(ctx, c.app.Configurator(), vm)
 				require.NoError(t, err)
-				require.Equal(t, uint64(3), after[participationtypes.ModuleName])
+				require.Equal(t, uint64(4), after[participationtypes.ModuleName])
 			}
 			if strings.HasPrefix(order, "migrations") {
 				migrate()

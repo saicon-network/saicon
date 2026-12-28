@@ -775,7 +775,7 @@ func TestPSv2_TelemetryGraceThenZero(t *testing.T) {
 	require.True(t, snapOf(t, f, 8, x).TelemetryGrace, "an unscored epoch breaks the run")
 }
 
-// Decision F7: epoch ids are height / epoch_length_blocks, so doubling the
+// Legacy F7 regression. Before v0.13.0 ids were height / length, so doubling the
 // length reuses ids. Validator x is graced in epoch 2, healthy in 3 and 4; the
 // length then doubles, and the next close is epoch 3 again. Missing telemetry
 // there starts a new run (grace), although the snapshot under epoch 2 is a

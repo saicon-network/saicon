@@ -9,8 +9,7 @@
 
 ## Status
 
-**DevNet runs v0.11.0.** Use the compatible v0.11.1 image for a new node.
-**S11 (v0.12.0) is a release candidate.** The upgrade starts with the existing consensus set.
+**DevNet runs v0.13.0** since 29 December 2026. Use the v0.13.0 image for a node.
 At a successful rotation the chain selects validators by ranking and lottery. Participation then
 affects voting power and the distribution of transaction fees. Eligible validators in the set
 share the PoP epoch pool equally. See [the upgrade notes](CHANGELOG.md) and

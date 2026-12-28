@@ -3,7 +3,20 @@
 All notable changes to the SAICON chain. Versions are git tags; the binary
 reports its version via `git describe`.
 
-## v0.12.0 — Unreleased
+## v0.13.0 — 29 December 2026
+
+One in-place governance upgrade from v0.12.0. Participation migrates from version 3
+to 4 inside its existing store. Epoch ids continue across length changes and zero-height
+exports. The params query exposes the last closed id and height.
+Governance can change epoch length within 10–120960 blocks if the rotation window fits.
+It cannot shorten unbonding. The 21-day delegator period and 50-day own-stake return remain.
+Voluntary exits protect the final powered seat and limit additional exits by consensus power.
+Block processing continues when the previous commit still lists a validator that staking has
+since removed. That validator's fee share goes to the community pool. Every other fee share,
+commission and issuance stay unchanged.
+The release image targets linux/amd64 and linux/arm64.
+
+## v0.12.0 — 16 December 2026
 
 S11. **State-breaking**: one in-place upgrade, `v0.12.0`, applied by its upgrade handler at a halt
 height. The upgrade preserves the DevNet state. The handler runs, in order: the commission bounds

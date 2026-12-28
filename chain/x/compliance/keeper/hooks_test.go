@@ -140,7 +140,7 @@ func TestHooks_DoubleSignZeroesReputationButNotEP(t *testing.T) {
 			"and the ParticipationKeeper interface does not even expose SetEP")
 }
 
-// The hook names the IN-FLIGHT epoch, ceil(h/L), never the last closed one.
+// The hook names the in-flight epoch, LastClosedEpoch + 1. On this fixed grid it equals ceil(h/L).
 // Epoch e closes in x/participation's EndBlock at h = e·L, so a slash at that
 // height still belongs to e, and from e·L+1 on it belongs to e+1. floor(h/L),
 // used before S10, named the closed epoch e for every h in (e·L, (e+1)·L).

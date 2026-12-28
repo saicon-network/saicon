@@ -15,6 +15,8 @@ const (
 	GovModuleName = "gov"
 )
 
+var EpochStateKey = collections.NewPrefix("epoch_state_participation")
+
 // ParamsKey is the prefix to retrieve all Params
 var ParamsKey = collections.NewPrefix("p_participation")
 

@@ -2,6 +2,7 @@ package keeper
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"cosmossdk.io/collections"
@@ -23,8 +24,18 @@ import (
 // params; stored unvalidated, they read back as zeros, and WARP would never
 // step with nothing but a log line to say so (ADR-0009 R8).
 func (k Keeper) InitGenesis(ctx context.Context, genState types.GenesisState) error {
+	state, err := genState.InitialEpochState()
+	if err != nil {
+		return err
+	}
 	if err := genState.Params.Validate(); err != nil {
 		return fmt.Errorf("participation genesis: params: %w", err)
+	}
+	if state.LastCloseHeight > sdk.UnwrapSDKContext(ctx).BlockHeight() {
+		return fmt.Errorf("participation genesis: last close height %d is in the future", state.LastCloseHeight)
+	}
+	if err := k.EpochState.Set(ctx, state); err != nil {
+		return err
 	}
 	if err := k.Params.Set(ctx, genState.Params); err != nil {
 		return err
@@ -142,6 +153,13 @@ func (k Keeper) ExportGenesis(ctx context.Context) (*types.GenesisState, error) 
 		return nil, err
 	}
 	genesis.Params = params
+	state, err := k.EpochState.Get(ctx)
+	// Historical heights before v0.13.0 export the legacy representation.
+	if err == nil {
+		genesis.EpochState = &state
+	} else if !errors.Is(err, collections.ErrNotFound) {
+		return nil, err
+	}
 
 	if err := k.ParticipationScore.Walk(ctx, nil,
 		func(_ collections.Pair[uint64, []byte], snap types.ParticipationScoreSnapshot) (bool, error) {

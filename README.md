@@ -13,15 +13,19 @@ SAICON uses Cosmos SDK v0.53 and CometBFT.
 
 ## Status
 
-**v0.12.0 is a DevNet release.** The active set has up to 53 seats by ranking and 22 by
-lottery. The chain starts the upgrade with the existing validator set and powers. In selected
+**v0.13.0 is a DevNet release.** The active set has up to 53 seats by ranking and 22 by
+lottery. In selected
 mode, voting power reflects participation and stake, subject to safety limits. The scoreboard
 reports the active mode and each validator's seat.
 
 Transaction fees follow consensus power in the block commit. The PoP issuance pool is divided
 equally among eligible validators before commission and delegation splits. A validator can
 request exit for the next epoch boundary. Its own stake returns 50 days after exit. Existing locks
-keep their expiry, and delegators keep the 21-day unbonding period.
+keep their expiry, and delegators keep the 21-day unbonding period. Epoch ids stay continuous, and
+exits are paced by consensus power, so the network keeps its signing capacity.
+
+Already running a node? See
+[Take the v0.13.0 upgrade](chain/docs/RUN_A_NODE.md#take-the-v0130-upgrade).
 
 DevNet coins have no monetary value. See the [development guide](chain/docs/DEVELOPMENT.md)
 for protocol details and the [changelog](chain/CHANGELOG.md) for the upgrade procedure.
@@ -33,7 +37,7 @@ You need Docker with the Compose plugin. A single local node, using the public i
 ```bash
 docker run -d --name saicon -p 26657:26657 -p 1317:1317 \
   --entrypoint /usr/local/bin/entrypoint-singlenode.sh \
-  ghcr.io/saicon-network/saicon:v0.12.0
+  ghcr.io/saicon-network/saicon:v0.13.0
 ```
 
 The entrypoint creates a fresh single-validator chain on first start; `docker rm -f saicon`

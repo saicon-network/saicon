@@ -256,6 +256,10 @@ func (s *stubStaking) shrinkDelegation(d sdk.AccAddress, v sdk.ValAddress, amt m
 	}
 }
 
+func (s *stubStaking) UnbondingTime(context.Context) (time.Duration, error) {
+	return stakingtypes.DefaultParams().UnbondingTime, nil
+}
+
 func (s *stubStaking) MinCommissionRate(context.Context) (math.LegacyDec, error) {
 	return s.minCommission, nil
 }
@@ -475,4 +479,12 @@ func newFixture(t *testing.T) *fixture {
 	// The rest of supply sits in the validator operator's account.
 	bank.set(acc(1), nscn(9_000_000))
 	return &fixture{ctx: ctx, k: k, bank: bank, staking: staking, part: part, reg: reg, ent: ent}
+}
+
+func (p *stubParticipation) EpochClosedAt(ctx context.Context, h int64) (uint64, bool, error) {
+	l, err := p.EpochLengthBlocks(ctx)
+	if err != nil || l == 0 || h <= 1 {
+		return 0, false, err
+	}
+	return uint64(h) / l, uint64(h)%l == 0, nil
 }

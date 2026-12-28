@@ -1,7 +1,9 @@
 package app
 
 import (
+	"cosmossdk.io/collections"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
@@ -54,6 +56,16 @@ func (app *App) ExportAppStateAndValidators(forZeroHeight bool, jailAllowedAddrs
 //
 //	in favor of export at a block height
 func (app *App) prepForZeroHeightGenesis(ctx sdk.Context, jailAllowedAddrs []string) {
+	// Preserve closed ids across the restart, but clear the old height.
+	state, err := app.ParticipationKeeper.EpochState.Get(ctx)
+	if err == nil {
+		state.LastCloseHeight = 0
+		if err := app.ParticipationKeeper.EpochState.Set(ctx, state); err != nil {
+			panic(err)
+		}
+	} else if !errors.Is(err, collections.ErrNotFound) {
+		panic(err)
+	}
 	// check if there is a allowed address list
 	applyAllowedAddrs := len(jailAllowedAddrs) > 0
 
@@ -70,7 +82,7 @@ func (app *App) prepForZeroHeightGenesis(ctx sdk.Context, jailAllowedAddrs []str
 	/* Handle fee distribution state. */
 
 	// withdraw all validator commission
-	err := app.StakingKeeper.IterateValidators(ctx, func(_ int64, val stakingtypes.ValidatorI) (stop bool) {
+	err = app.StakingKeeper.IterateValidators(ctx, func(_ int64, val stakingtypes.ValidatorI) (stop bool) {
 		valBz, err := app.StakingKeeper.ValidatorAddressCodec().StringToBytes(val.GetOperator())
 		if err != nil {
 			panic(err)

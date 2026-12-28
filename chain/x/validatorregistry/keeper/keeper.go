@@ -34,10 +34,17 @@ type Keeper struct {
 
 	bankKeeper    types.BankKeeper
 	stakingKeeper types.StakingKeeper
+	consensus     types.ConsensusSetReader
 
 	// gate is consulted before every transition to STATUS_ACTIVE; see
 	// SetActivationGate.
 	gate *activationGate
+}
+
+// WithConsensusSet gives exits the same post-rotation view as selection.
+func (k Keeper) WithConsensusSet(r types.ConsensusSetReader) Keeper {
+	k.consensus = r
+	return k
 }
 
 func NewKeeper(

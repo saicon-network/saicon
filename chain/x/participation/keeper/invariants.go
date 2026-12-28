@@ -90,11 +90,8 @@ var psTolerance = math.LegacyNewDecWithPrec(1, 15)
 // is meant for the epoch just closed: ZeroReputation and the recovery of a
 // validator outside the consensus set (recoverWarp) move a row's value and
 // keep its last_epoch, so for an older epoch the row can be at that epoch with
-// a value other than the snapshot's. After epoch_length_blocks grows, the
-// epoch just closed can reuse an older id and hold such a snapshot, of a
-// validator unseated and recovered since; the check then logs a false breach,
-// like the other false breaches of a reused id (ADR-0009, Implementation
-// (S11), V-16b).
+// a value other than the snapshot's. Since v0.13.0 every new close has a
+// unique id, even when governance changes the length.
 func (k Keeper) PSv2Invariant(ctx context.Context, epochID uint64) (string, bool) {
 	var (
 		count  int
